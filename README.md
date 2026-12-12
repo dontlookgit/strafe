@@ -49,7 +49,9 @@ of 2 and players connect with `[addons:'']`.
    ```
    It is `mm_client_extra_addons`, **not** `mm_extra_addons`: the server itself does not need the addon,
    only the players do. If you already list other client addons, separate the IDs with commas.
-   If you built and published your own HUD addon (see `hud/README.md`), use its Workshop ID instead.
+   If you built and published your own HUD addon (see
+   [hud/README.md](https://github.com/dontlookgit/grope/blob/main/hud/README.md)), use its Workshop ID
+   instead.
 5. Restart the server. In the console you should see:
    ```
    [MultiAddonManager] Plugin loaded successfully!
@@ -182,8 +184,9 @@ Rebuild the HUD addon (Windows + Workshop Tools):
 powershell -File hud/build.ps1
 ```
 
-See `hud/README.md` for the Workshop Tools setup and publishing steps. The build writes compiled output into
-your CS2 install; the only repository file it regenerates is `hud/styles/grope_hud_gen.css`.
+See the [HUD build guide](https://github.com/dontlookgit/grope/blob/main/hud/README.md) for the Workshop Tools
+setup and publishing steps. The build writes compiled output into your CS2 install; the only repository file
+it regenerates is `hud/styles/grope_hud_gen.css`.
 
 Regenerate the optional center-HUD images:
 
@@ -196,7 +199,8 @@ Development helpers:
 
 * `deploy.ps1` builds the plugin and copies it into a running Docker container. Pass `-Container` or set
   `GROPE_CONTAINER` if your container is not named `grope-cs2`.
-* `server/pre.sh` is an optional pre-launch hook for a CS2 Docker image; see `server/README.md`.
+* `server/pre.sh` is an optional pre-launch hook for a CS2 Docker image; see
+  [server/README.md](https://github.com/dontlookgit/grope/blob/main/server/README.md).
 
 No build output (`bin/`, `obj/`, `dist/`) is committed; the repository is source-only.
 
