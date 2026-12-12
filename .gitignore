@@ -19,3 +19,7 @@ Thumbs.db
 *.log
 .env
 .env.*
+
+# Python bytecode
+__pycache__/
+*.pyc
