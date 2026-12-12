@@ -41,15 +41,14 @@ powershell -File hud/build.ps1
 powershell -File hud/build.ps1 -Cs2 "D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"
 ```
 
-The script copies `layout/` and `styles/` into the CS2 install, runs the resource compiler, and writes the
-compiled addon to:
+The script regenerates `styles/grope_hud_gen.css` in this repository, copies `layout/` and `styles/` into the
+CS2 install, runs the resource compiler, and writes the compiled addon to:
 
 ```text
 <CS2>/game/csgo_addons/grope
 ```
 
-That folder is what the Workshop Manager publishes. The source in this repository is never modified by the
-build.
+That folder is what the Workshop Manager publishes. The hand-written layout and styles are not modified.
 
 ## Publish
 

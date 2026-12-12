@@ -182,8 +182,8 @@ Rebuild the HUD addon (Windows + Workshop Tools):
 powershell -File hud/build.ps1
 ```
 
-See `hud/README.md` for the Workshop Tools setup and publishing steps. The HUD build writes into your CS2
-install, never into this repository.
+See `hud/README.md` for the Workshop Tools setup and publishing steps. The build writes compiled output into
+your CS2 install; the only repository file it regenerates is `hud/styles/grope_hud_gen.css`.
 
 Regenerate the optional center-HUD images:
 
