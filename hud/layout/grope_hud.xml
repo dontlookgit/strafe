@@ -1,0 +1,76 @@
+<!--
+  Grope HUD: keystrokes (bottom-left) and live accuracy (bottom-centre), driven per player by the plugin
+  through a custom_hud_layout entity (Grope/LayoutHud.cs).
+
+  Rules (CS2 custom_hud_layout, see hud/README.md):
+  - the root panel may not have an id; visibility is toggled on #grope_keys / #grope_acc with class "shown";
+  - only Panel, Label, Image and Button panel types are allowed;
+  - no inline style="" attributes; everything lives in the stylesheets;
+  - nothing takes the mouse: hittest="false" everywhere.
+-->
+<root>
+	<styles>
+		<include src="s2r://panorama/styles/custom_game/grope_hud.vcss_c" />
+		<include src="s2r://panorama/styles/custom_game/grope_hud_gen.vcss_c" />
+	</styles>
+
+	<Panel class="grope-screen" hittest="false">
+
+		<!-- ── keystrokes ─────────────────────────────────────────────── -->
+		<Panel id="grope_keys" class="keys" hittest="false">
+			<Panel class="key-row" hittest="false">
+				<Panel class="key-gap-sq" hittest="false" />
+				<Panel id="k_w" class="key sq" hittest="false"><Label class="key-label" text="W" /></Panel>
+			</Panel>
+			<Panel class="key-row" hittest="false">
+				<Panel id="k_a" class="key sq" hittest="false"><Label class="key-label" text="A" /></Panel>
+				<Panel id="k_s" class="key sq" hittest="false"><Label class="key-label" text="S" /></Panel>
+				<Panel id="k_d" class="key sq" hittest="false"><Label class="key-label" text="D" /></Panel>
+				<Panel class="key-gap-mouse" hittest="false" />
+				<Panel id="k_m1" class="key mouse" hittest="false"><Label class="key-label small" text="M1" /></Panel>
+				<Panel id="k_m2" class="key mouse" hittest="false"><Label class="key-label small" text="M2" /></Panel>
+			</Panel>
+			<Panel class="key-row" hittest="false">
+				<Panel id="k_shift" class="key shift" hittest="false"><Label class="key-label small" text="SHIFT" /></Panel>
+				<Panel id="k_ctrl" class="key ctrl" hittest="false"><Label class="key-label small" text="CTRL" /></Panel>
+				<Panel id="k_space" class="key space" hittest="false"><Label class="key-label small" text="SPACE" /></Panel>
+			</Panel>
+		</Panel>
+
+		<!-- ── accuracy ───────────────────────────────────────────────── -->
+		<Panel id="grope_acc" class="acc" hittest="false">
+			<Panel class="acc-head" hittest="false">
+				<Panel id="pill" class="pill" hittest="false">
+					<Label id="pill_text" class="pill-label" text="{s:text}" />
+				</Panel>
+				<Label id="speed" class="speed" text="{s:text}" />
+				<Label id="limit" class="limit" text="{s:text}" />
+				<Label id="quality" class="quality" text="{s:text}" />
+				<Label id="slow" class="slow" text="{s:text}" />
+			</Panel>
+
+			<Panel id="gauge" class="gauge" hittest="false">
+				<Panel class="gauge-track" hittest="false" />
+				<Panel class="fill-ok" hittest="false" />
+				<Panel class="fill-over" hittest="false" />
+				<Panel class="gauge-tick" hittest="false" />
+			</Panel>
+
+			<Panel class="dots" hittest="false">
+				<Panel id="d0" class="dot" hittest="false" />
+				<Panel id="d1" class="dot" hittest="false" />
+				<Panel id="d2" class="dot" hittest="false" />
+				<Panel id="d3" class="dot" hittest="false" />
+				<Panel id="d4" class="dot" hittest="false" />
+				<Panel id="d5" class="dot" hittest="false" />
+				<Panel id="d6" class="dot" hittest="false" />
+				<Panel id="d7" class="dot" hittest="false" />
+				<Panel id="d8" class="dot" hittest="false" />
+				<Panel id="d9" class="dot" hittest="false" />
+			</Panel>
+
+			<Label id="last" class="last" text="{s:text}" />
+		</Panel>
+
+	</Panel>
+</root>

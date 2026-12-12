@@ -1,0 +1,10 @@
+# Keep text files byte-identical on every OS (Windows checkout would otherwise get CRLF).
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.zip binary
+*.dll binary
+*.pdb binary
+*.cache binary

@@ -1,0 +1,36 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build plugin
+        run: dotnet build Grope/Grope.csproj -c Release --nologo
+
+      - name: Package release zip
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/package.ps1
+
+      - name: Upload release zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: Grope-release-zip
+          path: dist/*.zip
+          if-no-files-found: error

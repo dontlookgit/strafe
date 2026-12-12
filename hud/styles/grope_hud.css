@@ -1,0 +1,361 @@
+/*
+  Grope HUD stylesheet (hand-written part). Positions, gauge widths and other per-value classes are generated
+  into grope_hud_gen.css by tools/gen_hud_css.py — keep the sizes below in step with the constants there.
+
+  Panorama, not the web: flow-children instead of flex, visibility: collapse to hide, gradients in the
+  gradient( linear, … ) form. No comma selectors, no inline styles, keyframe names quoted.
+*/
+
+.grope-screen
+{
+	width: 100%;
+	height: 100%;
+}
+
+/* ── keystrokes ───────────────────────────────────────────────────────────── */
+
+.keys
+{
+	visibility: collapse;
+	flow-children: down;
+	horizontal-align: left;
+	vertical-align: bottom;
+	padding: 8px 4px 4px 10px;
+	border-radius: 12px;
+	background-color: #0b0e13b8;
+	overflow: noclip;
+}
+
+.keys.shown
+{
+	visibility: visible;
+}
+
+/* Rows leave room for the pressed key's 2px sink and glow, and do not clip it. */
+.key-row
+{
+	flow-children: right;
+	padding: 2px 4px 6px 4px;
+	overflow: noclip;
+}
+
+.key-gap-sq
+{
+	width: 50px;
+	height: 44px;
+}
+
+.key-gap-mouse
+{
+	width: 14px;
+	height: 44px;
+}
+
+.key
+{
+	height: 44px;
+	margin-right: 6px;
+	border-radius: 7px;
+	border: 1px solid #4a5263;
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #2c333f ), to( #151920 ) );
+	box-shadow: #000000a0 0px 3px 4px 0px;
+}
+
+.key.sq
+{
+	width: 44px;
+}
+
+.key.mouse
+{
+	width: 40px;
+}
+
+.key.shift
+{
+	width: 82px;
+}
+
+.key.ctrl
+{
+	width: 70px;
+}
+
+.key.space
+{
+	width: 80px;
+}
+
+.key.on
+{
+	border: 1px solid #8af5bb;
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #5ef0a4 ), to( #27a861 ) );
+	box-shadow: #3ddc8470 0px 0px 10px 0px;
+	transform: translateY( 2px );
+}
+
+.key-label
+{
+	horizontal-align: center;
+	vertical-align: center;
+	text-align: center;
+	font-size: 19px;
+	font-weight: bold;
+	color: #d8dee9;
+}
+
+.key-label.small
+{
+	font-size: 13px;
+	letter-spacing: 1px;
+}
+
+.key.on .key-label
+{
+	color: #0b2416;
+}
+
+/* ── accuracy card ────────────────────────────────────────────────────────── */
+
+.acc
+{
+	visibility: collapse;
+	flow-children: down;
+	width: 380px;
+	horizontal-align: center;
+	vertical-align: bottom;
+	padding: 10px 12px 9px 12px;
+	border-radius: 12px;
+	background-color: #0b0e13c8;
+	border: 1px solid #ffffff14;
+}
+
+.acc.shown
+{
+	visibility: visible;
+}
+
+.acc-head
+{
+	flow-children: right;
+	width: 100%;
+	height: 30px;
+	margin-bottom: 8px;
+}
+
+.pill
+{
+	height: 28px;
+	width: 112px;
+	border-radius: 14px;
+	vertical-align: center;
+	margin-right: 10px;
+	background-color: #4a4a4a;
+}
+
+.acc.nogun .pill
+{
+	visibility: collapse;
+}
+
+.pill-label
+{
+	horizontal-align: center;
+	vertical-align: center;
+	text-align: center;
+	font-size: 15px;
+	font-weight: bold;
+	letter-spacing: 1px;
+	color: #0b0e13;
+}
+
+.pill.v-a
+{
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #5ef0a4 ), to( #2fb86c ) );
+}
+
+.pill.v-r
+{
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #ffd866 ), to( #e0a81e ) );
+}
+
+.pill.v-m
+{
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #ff7a7a ), to( #d93b3b ) );
+}
+
+.pill.v-j
+{
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #c9a6ff ), to( #8f63e0 ) );
+}
+
+.speed
+{
+	vertical-align: center;
+	font-size: 22px;
+	font-weight: bold;
+	color: #ffffff;
+}
+
+.speed.c-ok
+{
+	color: #3ddc84;
+}
+
+.speed.c-over
+{
+	color: #ff5c5c;
+}
+
+.limit
+{
+	vertical-align: center;
+	margin-left: 4px;
+	margin-top: 4px;
+	font-size: 15px;
+	color: #9aa4b2;
+}
+
+.quality
+{
+	vertical-align: center;
+	margin-left: 12px;
+	margin-top: 3px;
+	font-size: 16px;
+	font-weight: bold;
+	color: #d8dee9;
+}
+
+.slow
+{
+	vertical-align: center;
+	margin-left: 10px;
+	margin-top: 3px;
+	font-size: 14px;
+	font-weight: bold;
+	color: #ff5c5c;
+}
+
+.slow.off
+{
+	visibility: collapse;
+}
+
+/* gauge: no flow — the four children stack at the origin and are placed by margin-left */
+.gauge
+{
+	width: 356px;
+	height: 16px;
+	margin-bottom: 9px;
+}
+
+.gauge-track
+{
+	width: 356px;
+	height: 10px;
+	margin-top: 3px;
+	border-radius: 5px;
+	background-color: #1f2530;
+}
+
+.fill-ok
+{
+	width: 0px;
+	height: 10px;
+	margin-top: 3px;
+	border-radius: 5px;
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #5ef0a4 ), to( #2fb86c ) );
+}
+
+.fill-over
+{
+	width: 0px;
+	height: 10px;
+	margin-top: 3px;
+	margin-left: 121px;
+	border-radius: 0px 5px 5px 0px;
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #ff7a7a ), to( #d93b3b ) );
+}
+
+.gauge-tick
+{
+	width: 3px;
+	height: 16px;
+	margin-left: 120px;
+	border-radius: 1px;
+	background-color: #ffffff;
+}
+
+/* shot dots, oldest left */
+.dots
+{
+	flow-children: right;
+	height: 18px;
+	margin-bottom: 6px;
+}
+
+.dot
+{
+	width: 14px;
+	height: 14px;
+	margin: 2px 9px 2px 2px;
+	border-radius: 7px;
+	border: 2px solid #ffffff38;
+	background-color: #ffffff0c;
+}
+
+.dot.hit
+{
+	border-radius: 2px;
+	transform: rotateZ( 45deg );
+}
+
+.dot.s-a
+{
+	border: 1px solid #8af5bb;
+	background-color: #3ddc84;
+}
+
+.dot.s-r
+{
+	border: 1px solid #ffe08a;
+	background-color: #ffc83d;
+}
+
+.dot.s-m
+{
+	border: 1px solid #ff9a9a;
+	background-color: #ff5c5c;
+}
+
+.dot.s-j
+{
+	border: 1px solid #d9c2ff;
+	background-color: #b48cff;
+}
+
+.last
+{
+	font-size: 14px;
+	color: #9aa4b2;
+}
+
+.last.v-a
+{
+	color: #8af5bb;
+}
+
+.last.v-r
+{
+	color: #ffd866;
+}
+
+.last.v-m
+{
+	color: #ff8a8a;
+}
+
+.last.v-j
+{
+	color: #d2b8ff;
+}
