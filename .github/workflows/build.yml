@@ -22,7 +22,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Build plugin
-        run: dotnet build Grope/Grope.csproj -c Release --nologo
+        run: dotnet build Strafe/Strafe.csproj -c Release --nologo
 
       - name: Package release zip
         shell: pwsh
@@ -31,6 +31,6 @@ jobs:
       - name: Upload release zip
         uses: actions/upload-artifact@v4
         with:
-          name: Grope-release-zip
+          name: Strafe-release-zip
           path: dist/*.zip
           if-no-files-found: error

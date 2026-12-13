@@ -1,7 +1,7 @@
 using System.Text;
 using CounterStrikeSharp.API;
 
-namespace Grope;
+namespace Strafe;
 
 /// <summary>Builds the center-screen HTML panel (CS2's Panorama center-html supports font color/size + br).</summary>
 public static class HudRenderer

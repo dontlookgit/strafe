@@ -3,15 +3,15 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>Grope</AssemblyName>
-    <RootNamespace>Grope</RootNamespace>
+    <AssemblyName>Strafe</AssemblyName>
+    <RootNamespace>Strafe</RootNamespace>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <!-- Release zips ship only the DLL; no PDB means no local source path ends up in it. -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
-    <PathMap>$(MSBuildProjectDirectory)=/src/Grope</PathMap>
+    <PathMap>$(MSBuildProjectDirectory)=/src/Strafe</PathMap>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CounterStrikeSharp.API" Version="1.0.381" ExcludeAssets="runtime" />

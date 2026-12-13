@@ -1,5 +1,5 @@
 #!/bin/bash
-# grope pre-hook: runs before every CS2 launch (after SteamCMD updates), so CS2 updates
+# strafe pre-hook: runs before every CS2 launch (after SteamCMD updates), so CS2 updates
 # that overwrite gameinfo.gi don't silently unload Metamod / CounterStrikeSharp.
 
 GI="${STEAMAPPDIR}/game/csgo/gameinfo.gi"

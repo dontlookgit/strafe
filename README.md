@@ -1,4 +1,4 @@
-# Grope — keystrokes & live shot accuracy for CS2
+# Strafe — keystrokes & live shot accuracy for CS2
 
 A CounterStrikeSharp plugin that gives every player two HUD panels:
 
@@ -13,7 +13,7 @@ memory, so it is VAC-safe in the same way any community server HUD is.
 
 Players: see **PLAYER_GUIDE.md** for what everything on screen means.
 
-Prebuilt release zips are on the [Releases](https://github.com/dontlookgit/grope/releases) page.
+Prebuilt release zips are on the [Releases](https://github.com/dontlookgit/strafe/releases) page.
 
 ---
 
@@ -33,16 +33,16 @@ of 2 and players connect with `[addons:'']`.
 
 ## Install
 
-1. Download the latest `Grope-v*.zip` from
-   [Releases](https://github.com/dontlookgit/grope/releases) and unpack it.
+1. Download the latest `Strafe-v*.zip` from
+   [Releases](https://github.com/dontlookgit/strafe/releases) and unpack it.
 2. Install Metamod:Source and CounterStrikeSharp if you have not already (see their docs).
 3. Copy everything inside **`server-files/`** from the zip into your server's `game/csgo/` folder.
    You should end up with:
    ```
-   game/csgo/addons/counterstrikesharp/plugins/Grope/Grope.dll
-   game/csgo/addons/counterstrikesharp/plugins/Grope/Grope.deps.json
+   game/csgo/addons/counterstrikesharp/plugins/Strafe/Strafe.dll
+   game/csgo/addons/counterstrikesharp/plugins/Strafe/Strafe.deps.json
    ```
-4. Install MultiAddonManager and add the Grope HUD addon to its **client** addon list in
+4. Install MultiAddonManager and add the Strafe HUD addon to its **client** addon list in
    `game/csgo/cfg/multiaddonmanager/multiaddonmanager.cfg`:
    ```
    mm_client_extra_addons "3855112289"
@@ -50,15 +50,22 @@ of 2 and players connect with `[addons:'']`.
    It is `mm_client_extra_addons`, **not** `mm_extra_addons`: the server itself does not need the addon,
    only the players do. If you already list other client addons, separate the IDs with commas.
    If you built and published your own HUD addon (see
-   [hud/README.md](https://github.com/dontlookgit/grope/blob/main/hud/README.md)), use its Workshop ID
+   [hud/README.md](https://github.com/dontlookgit/strafe/blob/main/hud/README.md)), use its Workshop ID
    instead.
+   The plugin and the Workshop HUD must be updated together: the layout path changed in 0.3.0.
 5. Restart the server. In the console you should see:
    ```
    [MultiAddonManager] Plugin loaded successfully!
-   Finished loading plugin Grope - Keystrokes & Accuracy
+   Finished loading plugin Strafe - Keystrokes & Accuracy
    [META] Loaded 2 plugins.
    ```
 6. Join. The game downloads the addon first, then the HUD appears.
+
+### Upgrading from 0.2.0
+
+The project name and plugin paths changed in 0.3.0. Remove the previous plugin folder and its config folder,
+install the new `Strafe` files, and update the Workshop HUD item at the same time. The HUD layout path changed,
+so an old Workshop build will not work with the new plugin.
 
 Workshop page of the reference HUD addon:
 <https://steamcommunity.com/sharedfiles/filedetails/?id=3855112289>
@@ -66,8 +73,8 @@ Workshop page of the reference HUD addon:
 ## Configuration
 
 The config is created on first load at
-`game/csgo/addons/counterstrikesharp/configs/plugins/Grope/Grope.json`. Restart the server or reload the
-plugin (`css_plugins reload Grope`) after editing it.
+`game/csgo/addons/counterstrikesharp/configs/plugins/Strafe/Strafe.json`. Restart the server or reload the
+plugin (`css_plugins reload Strafe`) after editing it.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -128,7 +135,7 @@ updates can move.
 ## How it works (short version)
 
 CS2 has a `custom_hud_layout` entity: the server points it at a Panorama layout the client already has and
-then sets per-player CSS classes and text on it. The layout (`grope_hud.xml` + two stylesheets) ships in the
+then sets per-player CSS classes and text on it. The layout (`strafe_hud.xml` + two stylesheets) ships in the
 Workshop addon; the plugin only sends changes like "W is pressed" or "speed bar at 40%". That is why the HUD
 never flickers, unlike `PrintToCenterHtml`.
 
@@ -141,7 +148,7 @@ Each shot is judged at the moment the game fires it.
 
 | Path | What it is |
 | --- | --- |
-| `Grope/` | The CounterStrikeSharp plugin (C# / .NET 10). |
+| `Strafe/` | The CounterStrikeSharp plugin (C# / .NET 10). |
 | `hud/` | Panorama HUD addon source and build scripts. |
 | `assets/` | Generated PNGs for the optional center HUD. |
 | `assets-src/` | Source keycap images used by `tools/resize_assets.ps1`. |
@@ -161,10 +168,10 @@ Requirements:
 Build the plugin:
 
 ```bash
-dotnet build Grope/Grope.csproj -c Release
+dotnet build Strafe/Strafe.csproj -c Release
 ```
 
-The output is `Grope/bin/Release/net10.0/Grope.dll` and `Grope.deps.json`. Release builds are deterministic
+The output is `Strafe/bin/Release/net10.0/Strafe.dll` and `Strafe.deps.json`. Release builds are deterministic
 and do not embed local source paths.
 
 Package a server release zip:
@@ -175,7 +182,7 @@ pwsh -File tools/package.ps1
 powershell -File tools\package.ps1
 ```
 
-The zip lands in `dist/Grope-v<version>.zip` and contains `README.md`, `PLAYER_GUIDE.md`, `LICENSE`, the
+The zip lands in `dist/Strafe-v<version>.zip` and contains `README.md`, `PLAYER_GUIDE.md`, `LICENSE`, the
 plugin files under `server-files/`, and `extras/multiaddonmanager.cfg.example`.
 
 Rebuild the HUD addon (Windows + Workshop Tools):
@@ -184,9 +191,9 @@ Rebuild the HUD addon (Windows + Workshop Tools):
 powershell -File hud/build.ps1
 ```
 
-See the [HUD build guide](https://github.com/dontlookgit/grope/blob/main/hud/README.md) for the Workshop Tools
+See the [HUD build guide](https://github.com/dontlookgit/strafe/blob/main/hud/README.md) for the Workshop Tools
 setup and publishing steps. The build writes compiled output into your CS2 install; the only repository file
-it regenerates is `hud/styles/grope_hud_gen.css`.
+it regenerates is `hud/styles/strafe_hud_gen.css`.
 
 Regenerate the optional center-HUD images:
 
@@ -198,9 +205,9 @@ powershell -File tools/resize_assets.ps1   # Windows only (uses System.Drawing)
 Development helpers:
 
 * `deploy.ps1` builds the plugin and copies it into a running Docker container. Pass `-Container` or set
-  `GROPE_CONTAINER` if your container is not named `grope-cs2`.
+  `STRAFE_CONTAINER` if your container is not named `strafe-cs2`.
 * `server/pre.sh` is an optional pre-launch hook for a CS2 Docker image; see
-  [server/README.md](https://github.com/dontlookgit/grope/blob/main/server/README.md).
+  [server/README.md](https://github.com/dontlookgit/strafe/blob/main/server/README.md).
 
 No build output (`bin/`, `obj/`, `dist/`) is committed; the repository is source-only.
 

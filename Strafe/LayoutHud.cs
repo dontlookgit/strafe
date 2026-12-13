@@ -2,11 +2,11 @@ using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Extensions;
 
-namespace Grope;
+namespace Strafe;
 
 /// <summary>
-/// The flicker-free HUD: one <c>custom_hud_layout</c> entity showing hud/layout/grope_hud.xml, which players get
-/// from the Grope Workshop addon. The server cannot send markup, sizes or positions, only per-player text
+/// The flicker-free HUD: one <c>custom_hud_layout</c> entity showing hud/layout/strafe_hud.xml, which players get
+/// from the Strafe Workshop addon. The server cannot send markup, sizes or positions, only per-player text
 /// (dialog variables) and CSS classes, so every value the HUD shows is a class or a label text.
 ///
 /// Every value sent is remembered per slot and only re-sent when it changes, which keeps network traffic
@@ -16,9 +16,9 @@ namespace Grope;
 internal sealed class LayoutHud
 {
     /// <summary>Full path of the layout <b>source</b>, extension included, or the client silently draws nothing.</summary>
-    public const string LayoutPath = "panorama/layout/custom_game/grope_hud.xml";
+    public const string LayoutPath = "panorama/layout/custom_game/strafe_hud.xml";
     public const int GaugeLevels = 50;  // tools/gen_hud_css.py
-    public const int DotSlots = 10;     // hud/layout/grope_hud.xml d0..d9
+    public const int DotSlots = 10;     // hud/layout/strafe_hud.xml d0..d9
     public const int PosSteps = 16;     // tools/gen_hud_css.py x0..x15 / y0..y15
 
     private sealed class SlotMemo
@@ -148,8 +148,8 @@ internal sealed class LayoutHud
     {
         if (!HasEntity) return;
         var m = Memo(viewer);
-        Class(viewer, m, "grope_keys", "shown", false);
-        Class(viewer, m, "grope_acc", "shown", false);
+        Class(viewer, m, "strafe_keys", "shown", false);
+        Class(viewer, m, "strafe_acc", "shown", false);
         // Force stays set: the next Push must still re-send everything else.
     }
 
@@ -159,13 +159,13 @@ internal sealed class LayoutHud
         if (!HasEntity) return;
         var m = Memo(viewer);
 
-        Class(viewer, m, "grope_keys", "shown", showKeys);
-        Class(viewer, m, "grope_acc", "shown", showAcc);
+        Class(viewer, m, "strafe_keys", "shown", showKeys);
+        Class(viewer, m, "strafe_acc", "shown", showAcc);
 
         if (showKeys)
         {
-            Variant(viewer, m, "grope_keys", "x", Pos(keysX));
-            Variant(viewer, m, "grope_keys", "y", Pos(keysY));
+            Variant(viewer, m, "strafe_keys", "x", Pos(keysX));
+            Variant(viewer, m, "strafe_keys", "y", Pos(keysY));
             Key(viewer, m, buttons, PlayerButtons.Forward, "k_w");
             Key(viewer, m, buttons, PlayerButtons.Moveleft, "k_a");
             Key(viewer, m, buttons, PlayerButtons.Back, "k_s");
@@ -179,8 +179,8 @@ internal sealed class LayoutHud
 
         if (showAcc)
         {
-            Variant(viewer, m, "grope_acc", "y", Pos(accY));
-            Class(viewer, m, "grope_acc", "nogun", !s.IsGun);
+            Variant(viewer, m, "strafe_acc", "y", Pos(accY));
+            Class(viewer, m, "strafe_acc", "nogun", !s.IsGun);
 
             var live = s.Verdict(recoveringRatio);
             if (s.IsGun)

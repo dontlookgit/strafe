@@ -1,7 +1,7 @@
 using System.Text;
 using CounterStrikeSharp.API;
 
-namespace Grope;
+namespace Strafe;
 
 /// <summary>
 /// Center-panel HUD built from PNGs served over HTTP (see assets/, tools/gen_assets.py, tools/resize_assets.ps1).

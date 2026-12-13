@@ -5,7 +5,7 @@
 #
 # Zip layout:
 #   README.md, PLAYER_GUIDE.md, LICENSE
-#   server-files/addons/counterstrikesharp/plugins/Grope/Grope.dll (+ deps.json)  -> copy into game/csgo/
+#   server-files/addons/counterstrikesharp/plugins/Strafe/Strafe.dll (+ deps.json)  -> copy into game/csgo/
 #   extras/multiaddonmanager.cfg.example   the one line MultiAddonManager needs
 #   extras/center-hud-assets/*.png          optional images for HudMode "center"
 #
@@ -14,11 +14,11 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
-# Steam Workshop item ID of the Grope HUD addon.
+# Steam Workshop item ID of the Strafe HUD addon.
 $WorkshopId = "3855112289"
 
-$csproj = Join-Path $root "Grope/Grope.csproj"
-$pluginSource = Join-Path $root "Grope/GropePlugin.cs"
+$csproj = Join-Path $root "Strafe/Strafe.csproj"
+$pluginSource = Join-Path $root "Strafe/StrafePlugin.cs"
 
 dotnet build $csproj -c Release --nologo -v q -p:DebugType=None -p:DebugSymbols=false
 if ($LASTEXITCODE -ne 0) { Write-Output "build failed"; exit 1 }
@@ -28,23 +28,23 @@ $project = [xml](Get-Content $csproj)
 $tfm = @($project.Project.PropertyGroup.TargetFramework) | Where-Object { $_ } | Select-Object -First 1
 if (-not $tfm) { Write-Output "could not read TargetFramework from $csproj"; exit 1 }
 
-$name = "Grope-v$version"
+$name = "Strafe-v$version"
 $stage = Join-Path $root "dist/$name"
 $zip = Join-Path $root "dist/$name.zip"
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item $zip -Force -ErrorAction SilentlyContinue
 
-$plugin = Join-Path $stage "server-files/addons/counterstrikesharp/plugins/Grope"
+$plugin = Join-Path $stage "server-files/addons/counterstrikesharp/plugins/Strafe"
 $extras = Join-Path $stage "extras"
 New-Item -ItemType Directory -Force -Path $plugin, $extras, (Join-Path $extras "center-hud-assets") | Out-Null
 
-$bin = Join-Path $root "Grope/bin/Release/$tfm"
-Copy-Item (Join-Path $bin "Grope.dll"), (Join-Path $bin "Grope.deps.json") $plugin
+$bin = Join-Path $root "Strafe/bin/Release/$tfm"
+Copy-Item (Join-Path $bin "Strafe.dll"), (Join-Path $bin "Strafe.deps.json") $plugin
 Copy-Item (Join-Path $root "README.md"), (Join-Path $root "PLAYER_GUIDE.md"), (Join-Path $root "LICENSE") $stage
 Copy-Item (Join-Path $root "assets/*.png") (Join-Path $extras "center-hud-assets")
 
 @"
-// Add the Grope HUD addon to MultiAddonManager's client addons in
+// Add the Strafe HUD addon to MultiAddonManager's client addons in
 // game/csgo/cfg/multiaddonmanager/multiaddonmanager.cfg
 // (append with a comma if you already list other client addons)
 mm_client_extra_addons "$WorkshopId"

@@ -1,15 +1,15 @@
-# Builds the Grope HUD Workshop addon (Panorama layout + styles) with the CS2 Workshop Tools resource compiler.
+# Builds the Strafe HUD Workshop addon (Panorama layout + styles) with the CS2 Workshop Tools resource compiler.
 #
 #   powershell -File hud\build.ps1
 #   powershell -File hud\build.ps1 -Cs2 "D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"
 #
-# Source is copied to content\csgo_addons\grope, compiled output lands in game\csgo_addons\grope (what gets
+# Source is copied to content\csgo_addons\strafe, compiled output lands in game\csgo_addons\strafe (what gets
 # published to the Workshop). Needs: CS2 -> Settings -> "Install Counter-Strike Workshop Tools".
 # Approach adapted from nvmxre/cs2-ui-kit (MIT).
 
 param(
     [string]$Cs2 = "",
-    [string]$Addon = "grope"
+    [string]$Addon = "strafe"
 )
 
 $ErrorActionPreference = "Stop"
@@ -43,7 +43,7 @@ foreach ($candidate in @("python", "python3", "py")) {
 if (-not $python) { Write-Output "Python 3 not found on PATH (needed for tools/gen_hud_css.py)"; exit 1 }
 
 # Generated classes (gauge widths, position presets).
-& $python (Join-Path $root "tools/gen_hud_css.py") (Join-Path $hud "styles/grope_hud_gen.css")
+& $python (Join-Path $root "tools/gen_hud_css.py") (Join-Path $hud "styles/strafe_hud_gen.css")
 if ($LASTEXITCODE -ne 0) { Write-Output "gen_hud_css.py failed"; exit 1 }
 
 $content = Join-Path $Cs2 "content/csgo_addons/$Addon"

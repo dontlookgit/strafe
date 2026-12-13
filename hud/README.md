@@ -1,17 +1,17 @@
-# Grope HUD addon
+# Strafe HUD addon
 
 This is the client-side HUD that players download from the Steam Workshop. It is a CS2 Panorama
-`custom_hud_layout` addon: the server plugin (`Grope/LayoutHud.cs`) creates a `custom_hud_layout` entity
-pointed at `panorama/layout/custom_game/grope_hud.xml`, then sends per-player CSS classes and dialog variables.
+`custom_hud_layout` addon: the server plugin (`Strafe/LayoutHud.cs`) creates a `custom_hud_layout` entity
+pointed at `panorama/layout/custom_game/strafe_hud.xml`, then sends per-player CSS classes and dialog variables.
 The server never sends markup, pixel sizes or positions.
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
-| `layout/grope_hud.xml` | The layout. Only `Panel`, `Label`, `Image` and `Button` panels are allowed. |
-| `styles/grope_hud.css` | The hand-written styles. |
-| `styles/grope_hud_gen.css` | Generated per-value classes (gauge widths, position presets). Do not edit by hand. |
+| `layout/strafe_hud.xml` | The layout. Only `Panel`, `Label`, `Image` and `Button` panels are allowed. |
+| `styles/strafe_hud.css` | The hand-written styles. |
+| `styles/strafe_hud_gen.css` | Generated per-value classes (gauge widths, position presets). Do not edit by hand. |
 | `addoninfo.txt` | Tells the Workshop Tools this is a non-playable addon. |
 | `preview.png` | Workshop/preview image. |
 
@@ -20,7 +20,7 @@ The server never sends markup, pixel sizes or positions.
 These are CS2 limitations, not style choices:
 
 * The root panel must not have an `id`.
-* Visibility is toggled on `#grope_keys` and `#grope_acc` with the `shown` class.
+* Visibility is toggled on `#strafe_keys` and `#strafe_acc` with the `shown` class.
 * No inline `style=""` attributes; everything lives in the stylesheets.
 * No comma selectors, no flexbox, no keyframes without quoted names.
 * Nothing may take the mouse: `hittest="false"` everywhere.
@@ -41,11 +41,11 @@ powershell -File hud/build.ps1
 powershell -File hud/build.ps1 -Cs2 "D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"
 ```
 
-The script regenerates `styles/grope_hud_gen.css` in this repository, copies `layout/` and `styles/` into the
+The script regenerates `styles/strafe_hud_gen.css` in this repository, copies `layout/` and `styles/` into the
 CS2 install, runs the resource compiler, and writes the compiled addon to:
 
 ```text
-<CS2>/game/csgo_addons/grope
+<CS2>/game/csgo_addons/strafe
 ```
 
 That folder is what the Workshop Manager publishes. The hand-written layout and styles are not modified.
@@ -53,11 +53,14 @@ That folder is what the Workshop Manager publishes. The hand-written layout and 
 ## Publish
 
 1. Open **Workshop Manager** in the CS2 Workshop Tools.
-2. Select the `grope` addon and publish it.
-3. Copy the new Workshop item ID into:
+2. Select the `strafe` addon and publish it.
+3. If this is a new Workshop item, copy its ID into:
    * `tools/package.ps1` (`$WorkshopId`), so the release zip's example config uses it;
    * the install instructions in `README.md`;
    * your server's `game/csgo/cfg/multiaddonmanager/multiaddonmanager.cfg`.
+
+Updating an existing Workshop item keeps the same item ID. The plugin and the Workshop item must be updated
+together because the layout path is now `panorama/layout/custom_game/strafe_hud.xml`.
 
 The public listing for the reference HUD is
 <https://steamcommunity.com/sharedfiles/filedetails/?id=3855112289>.

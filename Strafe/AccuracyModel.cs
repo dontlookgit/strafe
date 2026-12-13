@@ -2,7 +2,7 @@ using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;
 
-namespace Grope;
+namespace Strafe;
 
 /// <summary>Why a shot was (or wasn't) as accurate as the weapon allows.</summary>
 public enum ShotVerdict

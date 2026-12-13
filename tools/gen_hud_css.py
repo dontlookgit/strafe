@@ -1,4 +1,4 @@
-"""Generate hud/styles/grope_hud_gen.css: the per-value classes the plugin switches between.
+"""Generate hud/styles/strafe_hud_gen.css: the per-value classes the plugin switches between.
 
 The server cannot send widths or coordinates to a custom_hud_layout, only class names, so every value the
 HUD can show is a class here:
@@ -6,7 +6,7 @@ HUD can show is a class here:
   .keys.xN / .keys.yN / .acc.yN    position presets (!hudpos)
 
 Usage: python tools/gen_hud_css.py   (run from the project root; hud/build.ps1 runs it for you)
-Keep GAUGE_LEVELS in step with LayoutHud.GaugeLevels, and TRACK/LIMIT with grope_hud.css.
+Keep GAUGE_LEVELS in step with LayoutHud.GaugeLevels, and TRACK/LIMIT with strafe_hud.css.
 """
 import os
 import sys
@@ -41,4 +41,4 @@ def main(out_path: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join("hud", "styles", "grope_hud_gen.css"))
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join("hud", "styles", "strafe_hud_gen.css"))

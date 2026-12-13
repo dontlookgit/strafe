@@ -5,9 +5,9 @@ using CounterStrikeSharp.API.Core.Attributes.Registration;
 using CounterStrikeSharp.API.Modules.Admin;
 using CounterStrikeSharp.API.Modules.Commands;
 
-namespace Grope;
+namespace Strafe;
 
-public sealed class GropeConfig : BasePluginConfig
+public sealed class StrafeConfig : BasePluginConfig
 {
     [JsonPropertyName("HudUpdateTicks")] public int HudUpdateTicks { get; set; } = 2;
     [JsonPropertyName("ShotHistory")] public int ShotHistory { get; set; } = 10;
@@ -22,7 +22,7 @@ public sealed class GropeConfig : BasePluginConfig
     /// <summary>Center mode only: base URL of a web server hosting the PNGs from assets/. Empty = plain-text center HUD.</summary>
     [JsonPropertyName("AssetBaseUrl")] public string AssetBaseUrl { get; set; } = "";
     /// <summary>
-    /// "layout": flicker-free custom_hud_layout HUD (players need the Grope Workshop addon).
+    /// "layout": flicker-free custom_hud_layout HUD (players need the Strafe Workshop addon).
     /// "center": the old center-message HUD (images from AssetBaseUrl, or text when that is empty).
     /// </summary>
     [JsonPropertyName("HudMode")] public string HudMode { get; set; } = "layout";
@@ -42,21 +42,21 @@ internal sealed class PlayerState
     public readonly List<ShotRecord> Shots = new();
 }
 
-public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
+public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
 {
-    public override string ModuleName => "Grope - Keystrokes & Accuracy";
-    public override string ModuleVersion => "0.2.0";
-    public override string ModuleAuthor => "grope";
+    public override string ModuleName => "Strafe - Keystrokes & Accuracy";
+    public override string ModuleVersion => "0.3.0";
+    public override string ModuleAuthor => "Strafe";
     public override string ModuleDescription => "Keystroke visualizer with live per-shot accuracy feedback";
 
-    public GropeConfig Config { get; set; } = new();
+    public StrafeConfig Config { get; set; } = new();
     private readonly Dictionary<int, PlayerState> _players = new();
     private bool _loggedHtmlSize;
     private LayoutHud _hud = null!;
 
     private bool UseLayout => string.Equals(Config.HudMode, "layout", StringComparison.OrdinalIgnoreCase);
 
-    public void OnConfigParsed(GropeConfig config)
+    public void OnConfigParsed(StrafeConfig config)
     {
         config.HudUpdateTicks = Math.Clamp(config.HudUpdateTicks, 1, 32);
         config.ShotHistory = Math.Clamp(config.ShotHistory, 1, 30);
@@ -65,7 +65,7 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
 
     public override void Load(bool hotReload)
     {
-        _hud = new LayoutHud(msg => Console.WriteLine("[grope] " + msg));
+        _hud = new LayoutHud(msg => Console.WriteLine("[strafe] " + msg));
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterListener<Listeners.OnClientDisconnect>(slot =>
         {
@@ -182,7 +182,7 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
             if (Config.Debug && !_loggedHtmlSize)
             {
                 _loggedHtmlSize = true;
-                Console.WriteLine($"[grope] center html length: {html.Length} chars");
+                Console.WriteLine($"[strafe] center html length: {html.Length} chars");
             }
             viewer.PrintToCenterHtml(html, 1);
         }
@@ -228,11 +228,11 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
     {
         if (!int.TryParse(cmd.GetArg(1), out int ticks) || ticks is < 1 or > 64)
         {
-            cmd.ReplyToCommand("[grope] usage: !hudrate 1-64 (64 = once per second)");
+            cmd.ReplyToCommand("[strafe] usage: !hudrate 1-64 (64 = once per second)");
             return;
         }
         Config.HudUpdateTicks = ticks;
-        cmd.ReplyToCommand($"[grope] HUD refresh every {ticks} ticks (~{64f / ticks:0.#}/s)");
+        cmd.ReplyToCommand($"[strafe] HUD refresh every {ticks} ticks (~{64f / ticks:0.#}/s)");
     }
 
     [GameEventHandler]
@@ -253,7 +253,7 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
         // base), so the penalty sampled here is the pre-shot state, which is what decides this bullet.
         if (Config.Debug)
         {
-            Console.WriteLine($"[grope] {shooter.PlayerName} {snap.Weapon} tick={Server.TickCount} " +
+            Console.WriteLine($"[strafe] {shooter.PlayerName} {snap.Weapon} tick={Server.TickCount} " +
                               $"recoilLeft={snap.PenaltyInaccuracy * 1000f:0.00} base={snap.BaseInaccuracy * 1000f:0.00} " +
                               $"move={snap.MoveInaccuracy * 1000f:0.00} air={snap.AirInaccuracy * 1000f:0.00} speed={snap.Speed:0} " +
                               $"ducked={snap.Ducked} shotsFired={pawn.ShotsFired} verdict={snap.Verdict(Config.RecoveringRatio)}");
@@ -292,7 +292,7 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
             shot.AimPunchYaw = ev.AimPunchY;
             shot.HitVictim = ev.Victim?.PlayerName;
             if (Config.Debug)
-                Console.WriteLine($"[grope] hit by {attacker.PlayerName}: engine total={ev.InaccuracyTotal * 1000f:0.00} move={ev.InaccuracyMove * 1000f:0.00} " +
+                Console.WriteLine($"[strafe] hit by {attacker.PlayerName}: engine total={ev.InaccuracyTotal * 1000f:0.00} move={ev.InaccuracyMove * 1000f:0.00} " +
                                   $"air={ev.InaccuracyAir * 1000f:0.00} est total={shot.State.TotalInaccuracy * 1000f:0.00} recoilIdx={ev.RecoilIndex:0.0} punch={ev.AimPunchX:0.00},{ev.AimPunchY:0.00}");
             break;
         }
@@ -311,14 +311,14 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
             case "keys":
                 st.KeysX = Arg(2, st.KeysX);
                 st.KeysY = Arg(3, st.KeysY);
-                cmd.ReplyToCommand($"[grope] keys at x{st.KeysX} y{st.KeysY} (put KeysX/KeysY in the config to keep it)");
+                cmd.ReplyToCommand($"[strafe] keys at x{st.KeysX} y{st.KeysY} (put KeysX/KeysY in the config to keep it)");
                 break;
             case "acc":
                 st.AccY = Arg(2, st.AccY);
-                cmd.ReplyToCommand($"[grope] accuracy at y{st.AccY} (put AccuracyY in the config to keep it)");
+                cmd.ReplyToCommand($"[strafe] accuracy at y{st.AccY} (put AccuracyY in the config to keep it)");
                 break;
             default:
-                cmd.ReplyToCommand("[grope] usage: !hudpos keys <x 0-15> <y 0-15> | !hudpos acc <y 0-15>");
+                cmd.ReplyToCommand("[strafe] usage: !hudpos keys <x 0-15> <y 0-15> | !hudpos acc <y 0-15>");
                 break;
         }
     }
@@ -329,7 +329,7 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
     {
         _hud.WorldReady = true;
         _hud.Rebuild();
-        cmd.ReplyToCommand(_hud.HasEntity ? "[grope] HUD rebuilt" : "[grope] HUD entity could not be created");
+        cmd.ReplyToCommand(_hud.HasEntity ? "[strafe] HUD rebuilt" : "[strafe] HUD entity could not be created");
     }
 
     [RequiresPermissions("@css/config")]
@@ -340,12 +340,12 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
         var mode = cmd.GetArg(1).ToLowerInvariant();
         if (mode is not ("layout" or "center"))
         {
-            cmd.ReplyToCommand("[grope] usage: !hudmode layout | center");
+            cmd.ReplyToCommand("[strafe] usage: !hudmode layout | center");
             return;
         }
         Config.HudMode = mode;
         if (mode == "center") _hud.Remove();
-        cmd.ReplyToCommand($"[grope] HUD mode: {mode}");
+        cmd.ReplyToCommand($"[strafe] HUD mode: {mode}");
     }
 
     [ConsoleCommand("css_recoil", "Toggle whether leftover recoil counts against your accuracy")]
@@ -356,8 +356,8 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
         var st = State(p);
         st.IncludeRecoil = !st.IncludeRecoil;
         cmd.ReplyToCommand(st.IncludeRecoil
-            ? "[grope] recoil ON: shots fired before the gun has recovered show as RECOIL"
-            : "[grope] recoil OFF: only movement and jumping count");
+            ? "[strafe] recoil ON: shots fired before the gun has recovered show as RECOIL"
+            : "[strafe] recoil OFF: only movement and jumping count");
     }
 
     [ConsoleCommand("css_keys", "Toggle the keystroke display")]
@@ -367,7 +367,7 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
         if (p == null) return;
         var st = State(p);
         st.ShowKeys = !st.ShowKeys;
-        cmd.ReplyToCommand($"[grope] keystrokes {(st.ShowKeys ? "ON" : "OFF")}");
+        cmd.ReplyToCommand($"[strafe] keystrokes {(st.ShowKeys ? "ON" : "OFF")}");
     }
 
     [ConsoleCommand("css_acc", "Toggle the accuracy display")]
@@ -377,7 +377,7 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
         if (p == null) return;
         var st = State(p);
         st.ShowAccuracy = !st.ShowAccuracy;
-        cmd.ReplyToCommand($"[grope] accuracy {(st.ShowAccuracy ? "ON" : "OFF")}");
+        cmd.ReplyToCommand($"[strafe] accuracy {(st.ShowAccuracy ? "ON" : "OFF")}");
     }
 
     [ConsoleCommand("css_shots", "Print your recent shots with full accuracy breakdown to console")]
@@ -386,7 +386,7 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
     {
         if (p == null) return;
         var st = State(p);
-        p.PrintToConsole("---- grope shot log (oldest first) ----");
+        p.PrintToConsole("---- strafe shot log (oldest first) ----");
         p.PrintToConsole("verdict    weapon       speed  limit  slow  base recoil move   air  total  (inaccuracy x1000)  | engine total/move/air  punch");
         foreach (var s in st.Shots)
         {
@@ -398,7 +398,7 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
         }
         int acc = st.Shots.Count(s => s.Verdict == ShotVerdict.Accurate);
         p.PrintToConsole($"accurate {acc}/{st.Shots.Count}");
-        cmd.ReplyToCommand("[grope] shot log printed to console");
+        cmd.ReplyToCommand("[strafe] shot log printed to console");
     }
 
     [ConsoleCommand("css_shotsclear", "Clear your shot history")]
@@ -407,6 +407,6 @@ public sealed class GropePlugin : BasePlugin, IPluginConfig<GropeConfig>
     {
         if (p == null) return;
         State(p).Shots.Clear();
-        cmd.ReplyToCommand("[grope] shot history cleared");
+        cmd.ReplyToCommand("[strafe] shot history cleared");
     }
 }

@@ -1,4 +1,4 @@
-# Grope — player guide
+# Strafe — player guide
 
 This server shows two extra panels on your HUD. When you joined, your game downloaded a small HUD addon
 (26 KB) from the Steam Workshop. That is all it installs: no game files are changed, nothing runs on your

@@ -8,7 +8,7 @@
 
 param(
     [string]$Cs2 = "C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive",
-    [string]$Addon = "grope",
+    [string]$Addon = "strafe",
     [switch]$Remove
 )
 
@@ -16,9 +16,9 @@ $ErrorActionPreference = "Stop"
 $src = Join-Path $Cs2 "game/csgo_addons/$Addon/panorama"
 $dst = Join-Path $Cs2 "game/csgo/panorama"
 $files = @(
-    "layout/custom_game/grope_hud.vxml_c",
-    "styles/custom_game/grope_hud.vcss_c",
-    "styles/custom_game/grope_hud_gen.vcss_c"
+    "layout/custom_game/strafe_hud.vxml_c",
+    "styles/custom_game/strafe_hud.vcss_c",
+    "styles/custom_game/strafe_hud_gen.vcss_c"
 )
 
 foreach ($f in $files) {

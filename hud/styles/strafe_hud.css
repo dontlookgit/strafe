@@ -1,12 +1,12 @@
 /*
-  Grope HUD stylesheet (hand-written part). Positions, gauge widths and other per-value classes are generated
-  into grope_hud_gen.css by tools/gen_hud_css.py — keep the sizes below in step with the constants there.
+  Strafe HUD stylesheet (hand-written part). Positions, gauge widths and other per-value classes are generated
+  into strafe_hud_gen.css by tools/gen_hud_css.py — keep the sizes below in step with the constants there.
 
   Panorama, not the web: flow-children instead of flex, visibility: collapse to hide, gradients in the
   gradient( linear, … ) form. No comma selectors, no inline styles, keyframe names quoted.
 */
 
-.grope-screen
+.strafe-screen
 {
 	width: 100%;
 	height: 100%;
