@@ -1,6 +1,7 @@
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;
+using System.Runtime.CompilerServices;
 
 namespace Strafe;
 
@@ -36,11 +37,20 @@ public sealed class AccuracySnapshot
     /// <summary>Count leftover recoil (RECOIL verdict, lower quality). Off by default; toggled per player with !recoil.</summary>
     public bool IncludeRecoil;
 
-    public float TotalInaccuracy => BaseInaccuracy + (IncludeRecoil ? PenaltyInaccuracy : 0f) + MoveInaccuracy + AirInaccuracy;
+    public float TotalInaccuracy
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => BaseInaccuracy + (IncludeRecoil ? PenaltyInaccuracy : 0f) + MoveInaccuracy + AirInaccuracy;
+    }
 
     /// <summary>0..1, 1 = shooting as accurately as this weapon can right now.</summary>
-    public float Quality => TotalInaccuracy <= 0.0001f ? 1f : Math.Clamp(BaseInaccuracy / TotalInaccuracy, 0f, 1f);
+    public float Quality
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => TotalInaccuracy <= 0.0001f ? 1f : Math.Clamp(BaseInaccuracy / TotalInaccuracy, 0f, 1f);
+    }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ShotVerdict Verdict(float recoveringRatio)
     {
         if (!OnGround) return ShotVerdict.Airborne;

@@ -182,3 +182,22 @@ complete-string constraint.
   3.14 ms, accuracy math 0.572 ms.
 - **Decision**: keep. The remaining dynamic cost is ~2.35 changed-value sink writes per update; next target is
   batching those writes across the encoder/sink boundary and reducing per-change calculation.
+
+### E5 — Batched encoder/sink writes (reverted)
+
+- **Hypothesis**: replacing ~2.35 interface calls/update with one batched call would reduce dispatch overhead.
+- **Change**: encoder buffered 24-byte write records into a reusable array and passed one span to the sink.
+- **Correctness**: all golden checks passed.
+- **Result (same host conditions)**: encoder regressed 3.26 → 4.40 ms/min; keys-only regressed 0.67 → 0.79 ms,
+  accuracy+10 shots 3.14 → 4.02 ms. Copying/padding the records costs more than direct calls.
+- **Decision**: **reverted**. No production trace remains.
+
+### E6 — Inline derived accuracy math and skip clean shot call
+
+- **Hypothesis**: JIT disassembly showed `AccuracySnapshot.Verdict` and `.Quality` as out-of-line calls each
+  update; `SyncDotsAndLast` was also called before checking its dirty bit.
+- **Change**: marked total/quality/verdict accessors aggressive-inline and guarded the shot call at the caller.
+- **Correctness**: all golden checks pass.
+- **Result**: legacy 175.9 ms vs encoder 3.05 ms/min, **57.6×**; keys 0.636 ms, unchanged accuracy 0.796 ms,
+  accuracy+10 shots 2.74 ms. Alloc remains 0.1 B/update.
+- **Decision**: keep.

@@ -231,7 +231,7 @@ internal sealed class LayoutHudEncoder
             _sink.SetHasClass(slot, player, PanelGauge, GaugeClasses[level], true);
         }
 
-        SyncDotsAndLast(slot, player, memo, shots, force);
+        if (force || memo.ShotsDirty) SyncDotsAndLast(slot, player, memo, shots, force);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -500,14 +500,10 @@ internal static class Program
         private long _calls;
 
         public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value)
-        {
-            _calls++;
-        }
+            => _calls++;
 
         public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string className, bool on)
-        {
-            _calls++;
-        }
+            => _calls++;
 
         public long Checksum() => unchecked(_hash * 31 + _calls);
     }
