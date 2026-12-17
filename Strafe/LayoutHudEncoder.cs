@@ -176,7 +176,7 @@ internal sealed class LayoutHudEncoder<TSink>
             _sink.SetText(slot, player, PanelSpeed,
                 !float.IsNegative(s.Speed) && (uint)speed < (uint)NumberTexts.Length
                     ? NumberTexts[speed]
-                    : s.Speed.ToString("0", CultureInfo.CurrentCulture));
+                    : FormatSpeedFallback(s.Speed));
         }
 
         int speedTone = s.Speed > s.AccurateSpeed + 0.5f ? 1 : 0;
@@ -189,7 +189,7 @@ internal sealed class LayoutHudEncoder<TSink>
             _sink.SetText(slot, player, PanelLimit, s.IsGun
                 ? (!float.IsNegative(s.AccurateSpeed) && (uint)limit < (uint)LimitTexts.Length
                     ? LimitTexts[limit]
-                    : string.Create(CultureInfo.CurrentCulture, $"/ {s.AccurateSpeed:0} u/s"))
+                    : FormatLimitFallback(s.AccurateSpeed))
                 : "u/s");
         }
 
@@ -201,7 +201,7 @@ internal sealed class LayoutHudEncoder<TSink>
             _sink.SetText(slot, player, PanelQuality, s.IsGun
                 ? ((uint)qualityBucket < (uint)QualityTexts.Length
                     ? QualityTexts[qualityBucket]
-                    : string.Create(CultureInfo.CurrentCulture, $"{quality:0}%"))
+                    : FormatQualityFallback(quality))
                 : "");
         }
 
@@ -217,7 +217,7 @@ internal sealed class LayoutHudEncoder<TSink>
                 _sink.SetText(slot, player, PanelSlow,
                     !float.IsNegative(slowPercent) && (uint)slowBucket < (uint)SlowTexts.Length
                         ? SlowTexts[slowBucket]
-                        : string.Create(CultureInfo.CurrentCulture, $"TAGGED -{(1f - s.VelocityModifier) * 100f:0}%"));
+                        : FormatSlowFallback(s.VelocityModifier));
             }
         }
 
@@ -361,6 +361,21 @@ internal sealed class LayoutHudEncoder<TSink>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int Rounded(float value)
         => value >= 0f ? (int)(value + 0.5f) : (int)(value - 0.5f);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static string FormatSpeedFallback(float value) => value.ToString("0", CultureInfo.CurrentCulture);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static string FormatLimitFallback(float value)
+        => string.Create(CultureInfo.CurrentCulture, $"/ {value:0} u/s");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static string FormatQualityFallback(float value)
+        => string.Create(CultureInfo.CurrentCulture, $"{value:0}%");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static string FormatSlowFallback(float velocityModifier)
+        => string.Create(CultureInfo.CurrentCulture, $"TAGGED -{(1f - velocityModifier) * 100f:0}%");
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int VerdictCode(ShotVerdict verdict) => verdict switch

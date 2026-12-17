@@ -274,3 +274,17 @@ complete-string constraint.
   ~1.7–1.8×); image center improved from 74.2 ms (E7) to 55.4 ms (3.2× baseline 177.3 ms in comparable-load
   runs; ranges overlap due desktop CS2 load). Both still allocate only the exact output string (~3.8 / ~3.5 KB).
 - **Decision**: keep.
+
+### E12 — Outline rare formatting fallbacks + single quality sum
+
+- **Hypothesis**: full-opt disassembly showed the hot accuracy method carried 264 bytes of stack and saved eight
+  registers because out-of-range float-formatting paths were inlined. `Quality` also summed inaccuracy twice on
+  its normal branch.
+- **Change**: moved speed/limit/quality/slow fallback formatting into `[MethodImpl(NoInlining)]` helpers; compute
+  total inaccuracy once inside the inline quality getter. Hot-path semantics and fallback formatting are unchanged.
+- **JIT evidence**: optimized `PushAccuracy` shrank 3,132 → 1,850 bytes and stack frame 264 → 80 bytes.
+- **Correctness**: all golden, parity, normalizer, and memory checks pass.
+- **Result (15-sample run under high host load)**: legacy 199.5 ms vs encoder 3.12 ms/min, **64.0×**; keys
+  0.498 ms, accuracy 2.73–2.86 ms, unchanged accuracy 0.696 ms (down from 0.885), allocation 0.1 B/update.
+  Center text 72.9 ms / image 53.9 ms.
+- **Decision**: keep.

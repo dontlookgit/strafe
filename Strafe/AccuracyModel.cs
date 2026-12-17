@@ -47,7 +47,11 @@ public sealed class AccuracySnapshot
     public float Quality
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => TotalInaccuracy <= 0.0001f ? 1f : Math.Clamp(BaseInaccuracy / TotalInaccuracy, 0f, 1f);
+        get
+        {
+            float total = BaseInaccuracy + (IncludeRecoil ? PenaltyInaccuracy : 0f) + MoveInaccuracy + AirInaccuracy;
+            return total <= 0.0001f ? 1f : Math.Clamp(BaseInaccuracy / total, 0f, 1f);
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
