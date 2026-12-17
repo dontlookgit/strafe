@@ -73,6 +73,10 @@ internal static class Program
                 () => RunImageHud(inputs, states, shots, imageBase, recoveringRatio)),
             Measure("accuracy math", LayoutUpdates, samples, warmup, targetMs,
                 () => RunAccuracyMath(inputs, states, shots, recoveringRatio)),
+            Measure("legacy weapon-name Replace", LayoutUpdates, samples, warmup, targetMs,
+                () => RunLegacyWeaponName()),
+            Measure("current weapon-name reuse", LayoutUpdates, samples, warmup, targetMs,
+                () => RunCurrentWeaponName()),
         };
 
         Print(results);
@@ -348,6 +352,33 @@ internal static class Program
         foreach (var shot in shots) sink += (int)shot.Verdict;
         return sink;
     }
+
+    private static long RunLegacyWeaponName()
+    {
+        const string raw = "weapon_ak47";
+        long sink = 0;
+        for (int i = 0; i < LayoutUpdates; i++)
+        {
+            string weapon = raw.Replace("weapon_", "");
+            sink += weapon.Length;
+        }
+        return sink;
+    }
+
+    private static long RunCurrentWeaponName()
+    {
+        const string raw = "weapon_ak47";
+        string current = raw[WeaponPrefixLength..];
+        long sink = 0;
+        for (int i = 0; i < LayoutUpdates; i++)
+        {
+            current = AccuracyModel.NormalizeWeaponName(raw, current);
+            sink += current.Length;
+        }
+        return sink;
+    }
+
+    private const int WeaponPrefixLength = 7;
 
     // Exact managed logic of Strafe/LayoutHud.cs at v0.3.0, with entity calls represented by the memo write.
     private static long LegacyPush(LegacySlotMemo m, AccuracySnapshot s, List<ShotRecord> shots, PlayerButtons buttons,

@@ -83,6 +83,7 @@ public static class AccuracyModel
     // the same in community testing. Engine values from bullet_damage are shown alongside so you can verify.)
     public const float AccurateFraction = 0.34f;
     public const float FullMoveFraction = 0.95f;
+    private const string WeaponPrefix = "weapon_";
 
     public static bool TryGetActiveGun(CCSPlayerPawn pawn, out CCSWeaponBase weapon, out CCSWeaponBaseVData vdata)
     {
@@ -138,7 +139,7 @@ public static class AccuracyModel
         int mode = (int)weapon.WeaponMode;
 
         s.IsGun = true;
-        s.Weapon = vd.Name.Replace("weapon_", "");
+        s.Weapon = NormalizeWeaponName(vd.Name, s.Weapon);
         s.MaxSpeed = Mode(vd.MaxSpeed, mode);
         if (s.MaxSpeed <= 1f) s.MaxSpeed = 250f;
         s.AccurateSpeed = s.MaxSpeed * AccurateFraction;
@@ -153,6 +154,23 @@ public static class AccuracyModel
         float moveScale = Math.Clamp((s.Speed - s.AccurateSpeed) / Math.Max(1f, s.FullMoveSpeed - s.AccurateSpeed), 0f, 1f);
         s.MoveInaccuracy = s.OnGround ? moveScale * Mode(vd.InaccuracyMove, mode) : 0f;
         s.AirInaccuracy = s.OnGround ? 0f : Mode(vd.InaccuracyJump, mode);
+    }
+
+    /// <summary>Equivalent to <c>raw.Replace("weapon_", "")</c> but reuses the existing string while unchanged.</summary>
+    internal static string NormalizeWeaponName(string raw, string current)
+    {
+        int prefix = raw.IndexOf(WeaponPrefix, StringComparison.Ordinal);
+        if (prefix < 0) return string.Equals(raw, current, StringComparison.Ordinal) ? current : raw;
+
+        if (prefix == 0)
+        {
+            var suffix = raw.AsSpan(WeaponPrefix.Length);
+            if (!suffix.Contains(WeaponPrefix.AsSpan(), StringComparison.Ordinal) &&
+                suffix.SequenceEqual(current.AsSpan()))
+                return current;
+        }
+
+        return raw.Replace(WeaponPrefix, "", StringComparison.Ordinal);
     }
 
     public static AccuracySnapshot Clone(AccuracySnapshot s) => new()

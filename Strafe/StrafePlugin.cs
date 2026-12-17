@@ -38,6 +38,7 @@ internal sealed class PlayerState
     public bool ShowAccuracy;
     public bool IncludeRecoil;
     public int KeysX, KeysY, AccY;
+    public int SampledTick = -1;
     public readonly AccuracySnapshot Live = new();
     public readonly List<ShotRecord> Shots = new();
 }
@@ -161,6 +162,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
             return;
         }
         if (Server.TickCount % Config.HudUpdateTicks != 0) return;
+        int tick = Server.TickCount;
 
         foreach (var viewer in Utilities.GetPlayers())
         {
@@ -172,8 +174,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
             if (pawn == null || owner == null || !owner.IsValid) continue;
 
             var os = State(owner);
-            AccuracyModel.Sample(pawn, os.Live);
-            os.Live.IncludeRecoil = os.IncludeRecoil;
+            SampleOwner(tick, pawn, os);
             // Image HUD when an asset server is configured; the plain-text panel is the fallback.
             var html = string.IsNullOrWhiteSpace(Config.AssetBaseUrl)
                 ? HudRenderer.Build(owner.Buttons, os.Live, os.Shots, vs.ShowKeys, vs.ShowAccuracy, Config.RecoveringRatio)
@@ -201,6 +202,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
             if (!_hud.HasEntity) return;
         }
 
+        int tick = Server.TickCount;
         foreach (var viewer in players)
         {
             if (!IsValidHuman(viewer)) continue;
@@ -214,11 +216,19 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
             }
 
             var os = State(owner);
-            AccuracyModel.Sample(pawn, os.Live);
-            os.Live.IncludeRecoil = os.IncludeRecoil;
+            SampleOwner(tick, pawn, os);
             _hud.Push(viewer, owner.Buttons, os.Live, os.Shots, vs.ShowKeys, vs.ShowAccuracy, Config.RecoveringRatio,
                       vs.KeysX, vs.KeysY, vs.AccY);
         }
+    }
+
+    /// <summary>Spectators of the same player reuse one sample for this tick.</summary>
+    private static void SampleOwner(int tick, CCSPlayerPawn pawn, PlayerState state)
+    {
+        if (state.SampledTick == tick) return;
+        AccuracyModel.Sample(pawn, state.Live);
+        state.Live.IncludeRecoil = state.IncludeRecoil;
+        state.SampledTick = tick;
     }
 
     [RequiresPermissions("@css/config")]

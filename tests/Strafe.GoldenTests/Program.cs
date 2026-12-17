@@ -94,7 +94,15 @@ internal static class Program
             return 1;
         }
 
+        int leakFailures = RunMemoryStress();
+        if (leakFailures != 0)
+        {
+            Console.Error.WriteLine($"FAILED: {leakFailures} memory-lifetime check(s)");
+            return 1;
+        }
+
         Console.WriteLine($"PASS: {actual.Cases.Count} HUD cases, {actual.Metrics.Count} metric probes, and {actual.LayoutEvents.Count} layout events exactly match the original outputs");
+        Console.WriteLine("PASS: slot-churn retention check returned to zero memo entries and flat managed heap");
         return 0;
     }
 
@@ -335,6 +343,70 @@ internal static class Program
                $"  actual:   {actual[start..actualEnd]}";
     }
 
+    private static int RunMemoryStress()
+    {
+        const int slots = 64;
+        int failures = 0;
+        var sink = new NullLayoutSink();
+        var encoder = new LayoutHudEncoder(sink);
+        var snapshot = Snapshot("ak47", true, true, 142.6f, 250, 85, 237.5f, 1, false, false, true, 0.005f, 0.004f, 0.006f, 0, 1.25f);
+        var shots = BuildShots(4, true);
+
+        encoder.ResetSlot(0);
+        encoder.InvalidateShots(0);
+        encoder.ForgetSlot(0);
+        if (encoder.MemoCount != 0) failures++;
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        long before = GC.GetTotalMemory(forceFullCollection: true);
+
+        for (int cycle = 0; cycle < 20_000; cycle++)
+        {
+            int slot = cycle % slots;
+            encoder.ResetSlot(slot);
+            encoder.Push(slot, null!, PlayerButtons.Forward | PlayerButtons.Attack, snapshot, shots,
+                true, true, 0.25f, slot % 16, (slot + 3) % 16, slot % 16);
+            encoder.InvalidateShots(slot);
+            encoder.ForgetSlot(slot);
+        }
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        long after = GC.GetTotalMemory(forceFullCollection: true);
+        if (encoder.MemoCount != 0) failures++;
+        if (after - before > 256 * 1024) failures++;
+
+        for (int slot = 0; slot < slots; slot++)
+            encoder.Push(slot, null!, PlayerButtons.Back, snapshot, shots, true, true, 0.25f, slot % 16, 2, 3);
+        if (encoder.MemoCount != slots) failures++;
+        for (int slot = 0; slot < slots; slot++) encoder.ForgetSlot(slot);
+        if (encoder.MemoCount != 0) failures++;
+
+        encoder.Push(7, null!, 0, snapshot, shots, true, true, 0.25f, 0, 0, 0);
+        encoder.Clear();
+        if (encoder.MemoCount != 0) failures++;
+
+        // Exact equivalence of the allocation-free normalizer over representative schema names.
+        string[] names =
+        [
+            "weapon_ak47", "weapon_awp", "weapon_m4a1_silencer", "weapon_weapon_test",
+            "ak47", "", "weapon_", "WEAPON_ak47",
+        ];
+        foreach (string raw in names)
+        {
+            string expected = raw.Replace("weapon_", "");
+            string first = AccuracyModel.NormalizeWeaponName(raw, "");
+            string reused = AccuracyModel.NormalizeWeaponName(raw, first);
+            first = AccuracyModel.NormalizeWeaponName(raw, first);
+            if (first != expected || reused != expected) failures++;
+        }
+
+        return failures;
+    }
+
     private sealed class RecordingLayoutSink : ILayoutHudSink
     {
         public readonly List<string> Events = new();
@@ -344,6 +416,12 @@ internal static class Program
 
         public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string className, bool on)
             => Events.Add($"C\t{slot}\t{panelId}\t{className}\t{(on ? "1" : "0")}");
+    }
+
+    private sealed class NullLayoutSink : ILayoutHudSink
+    {
+        public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value) { }
+        public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string className, bool on) { }
     }
 
     private static AccuracySnapshot Snapshot(

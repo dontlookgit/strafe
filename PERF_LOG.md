@@ -217,3 +217,19 @@ complete-string constraint.
   B/update; image center 177.27 → 74.24 ms/min (**2.39×**), allocation 18,748 → 3,486 B/update. Both now
   allocate essentially just the final UTF-16 output string. Layout remained ~57× versus legacy in that run.
 - **Decision**: keep.
+
+### E8 — Allocation-free live weapon normalization + spectator sample reuse
+
+- **Hypothesis**: the live sampling path (outside the pure encoder benchmark) still allocates on every sample via
+  `vd.Name.Replace("weapon_", "")`; multiple spectators watching one pawn also repeat native sampling in a tick.
+- **Change**: `AccuracyModel.NormalizeWeaponName` reuses the existing stripped name when it is still equal,
+  falling back to the exact original `Replace` semantics for unusual names. `PlayerState` stamps the last sampled
+  tick; both layout and center loops sample each viewed owner at most once per tick, so spectators share the
+  owner's snapshot.
+- **Correctness**: golden HUD/metric/event outputs pass, including normalizer equivalence cases. Added a 20,000
+  connect/push/forget cycle stress check over 64 slots; memo count returns to exactly zero and the forced-GC heap
+  stays flat. No static growable cache or per-input retained state was introduced.
+- **Result (same live workload)**: legacy weapon-name normalization 2.18 ms/min and **32 B/update**
+  (~2.46 MB/min) versus reuse 1.01 ms/min and **0.0 B/update**. Spectator dedup removes duplicate `Sample`
+  calls (which include native property reads); its exact gain depends on who is dead/spectating.
+- **Decision**: keep.
