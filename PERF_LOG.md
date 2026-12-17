@@ -322,6 +322,17 @@ complete-string constraint.
   memory stress all pass. Benchmark build has zero warnings and performance remains in the expected range.
 - **Decision**: keep; repackage for server testing.
 
+### E16 — Rebuild layout immediately on `!hudmode layout`
+
+- **Report**: after switching from `center` back to `layout`, the command replied but no Workshop panels appeared.
+- **Cause**: the old `CmdHudMode` only removed the entity when entering `center`; returning to `layout` relied on
+  the next tick's lazy spawn and did not explicitly report whether recreation succeeded.
+- **Change**: entering `layout` now sets `WorldReady`, calls `Rebuild()` immediately (recreating entity and clearing
+  memos), and replies with entity-created vs failure status. The log records the existing `hud entity ... spawned`
+  or failure message. Added a reset-and-resend check proving a clear causes the complete visible state to be sent.
+- **Correctness**: all golden and memory checks pass.
+- **Decision**: keep; repackage for server testing.
+
 ## Final profile and proof of exhaustion
 
 Final measurement command:

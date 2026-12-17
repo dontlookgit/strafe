@@ -365,8 +365,19 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
             return;
         }
         Config.HudMode = mode;
-        if (mode == "center") _hud.Remove();
-        cmd.ReplyToCommand($"[strafe] HUD mode: {mode}");
+        if (mode == "center")
+        {
+            _hud.Remove();
+            cmd.ReplyToCommand("[strafe] HUD mode: center");
+            return;
+        }
+
+        // Recreate immediately and drop every memo so the next tick re-sends all panels/classes to each client.
+        _hud.WorldReady = true;
+        _hud.Rebuild();
+        cmd.ReplyToCommand(_hud.HasEntity
+            ? "[strafe] HUD mode: layout (HUD entity rebuilt)"
+            : "[strafe] HUD mode: layout, but the HUD entity could not be created; check the server log");
     }
 
     [ConsoleCommand("css_recoil", "Toggle whether leftover recoil counts against your accuracy")]

@@ -394,6 +394,15 @@ internal static class Program
         encoder.Clear();
         if (encoder.MemoCount != 0) failures++;
 
+        // Rebuilding the layout entity clears the memo and must resend the complete visible state.
+        var resetSink = new RecordingLayoutSink();
+        var resetEncoder = new LayoutHudEncoder<RecordingLayoutSink>(resetSink);
+        resetEncoder.Push(0, TestPlayer, PlayerButtons.Forward, snapshot, shots, true, true, 0.25f, 3, 6, 5);
+        int firstPushEvents = resetEncoder.Sink.Events.Count;
+        resetEncoder.Clear();
+        resetEncoder.Push(0, TestPlayer, PlayerButtons.Forward, snapshot, shots, true, true, 0.25f, 3, 6, 5);
+        if (resetEncoder.Sink.Events.Count != firstPushEvents * 2) failures++;
+
         // Exact equivalence of the allocation-free normalizer over representative schema names.
         string[] names =
         [
