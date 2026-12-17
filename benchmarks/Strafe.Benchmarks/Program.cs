@@ -43,6 +43,16 @@ internal static class Program
         const string imageBase = "https://hud.example.test/strafe";
         const float recoveringRatio = 0.25f;
 
+        Console.WriteLine("One-time first-call initialization (includes JIT/static tables; excluded from samples):");
+        MeasureFirstCall("layout encoder", () =>
+        {
+            var encoder = new LayoutHudEncoder<CountingLayoutSink>(new CountingLayoutSink());
+            encoder.Push(0, null!, PlayerButtons.Forward, states[0], shots, true, true, recoveringRatio, 0, 6, 5);
+        });
+        MeasureFirstCall("center text", () => HudRenderer.Build(PlayerButtons.Forward, states[0], shots, true, true, recoveringRatio));
+        MeasureFirstCall("center image", () => ImageHud.Build(imageBase, PlayerButtons.Forward, states[0], shots, 10, true, true, recoveringRatio));
+        Console.WriteLine();
+
         // Burn through all branch shapes once before collecting timing samples.
         for (int i = 0; i < 2; i++)
         {
@@ -148,6 +158,17 @@ internal static class Program
             medianMs * 1_000_000 / operationsPerPass,
             medianAlloc / (double)operationsPerPass,
             checksum[0]);
+    }
+
+    private static void MeasureFirstCall(string name, Action action)
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        long start = Stopwatch.GetTimestamp();
+        action();
+        double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        long allocatedEnd = GC.GetAllocatedBytesForCurrentThread();
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"  {name,-16} {elapsed,8:0.000} ms  {allocatedEnd - before,9:N0} B"));
     }
 
     private static double Percentile(double[] sorted, double p)

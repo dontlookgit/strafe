@@ -209,6 +209,17 @@ Development helpers:
 * `server/pre.sh` is an optional pre-launch hook for a CS2 Docker image; see
   [server/README.md](https://github.com/dontlookgit/strafe/blob/main/server/README.md).
 
+Performance and correctness checks:
+
+```powershell
+pwsh -File tests/run.ps1
+pwsh -File benchmarks/run.ps1 -Samples 11 -Warmup 3 -TargetMs 300
+```
+
+The benchmark replays one minute of a 20-player, 64-tick server through the managed HUD hot paths and reports
+median/spread plus allocations. The golden test suite checks byte-for-byte HUD/layout output, numeric formatting,
+and slot-churn memory retention. See `PERF_LOG.md` for baseline numbers, profiles, and the optimization record.
+
 No build output (`bin/`, `obj/`, `dist/`) is committed; the repository is source-only.
 
 ## License and credits

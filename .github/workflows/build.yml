@@ -24,6 +24,9 @@ jobs:
       - name: Build plugin
         run: dotnet build Strafe/Strafe.csproj -c Release --nologo
 
+      - name: Run golden and memory checks
+        run: dotnet run --project tests/Strafe.GoldenTests/Strafe.GoldenTests.csproj -c Release --nologo
+
       - name: Package release zip
         shell: pwsh
         run: pwsh -NoProfile -File tools/package.ps1

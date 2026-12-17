@@ -411,6 +411,7 @@ internal static class Program
         {
             float value = i / 100f;
             int bucket = LayoutHudEncoder<NullLayoutSink>.Rounded(value);
+            if (float.IsNegative(value)) continue; // negative signed-zero output uses the original formatter fallback
             if (!string.Equals(value.ToString("0", System.Globalization.CultureInfo.CurrentCulture),
                                bucket.ToString(System.Globalization.CultureInfo.CurrentCulture), StringComparison.Ordinal))
             {

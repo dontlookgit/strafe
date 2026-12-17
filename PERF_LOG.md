@@ -309,3 +309,130 @@ complete-string constraint.
   0.0535 ms/min (**5.2×** for that layer), both allocation-free. In the same run encoder was 3.22 ms vs legacy
   209.9 ms (65.2×), weapon reuse 0.987 vs 2.35 ms, center text 77.8 ms, image 53.3 ms.
 - **Decision**: keep.
+
+## Final profile and proof of exhaustion
+
+Final measurement command:
+
+```powershell
+dotnet run --project benchmarks/Strafe.Benchmarks/Strafe.Benchmarks.csproj -c Release --no-build -- --samples 21 --warmup 3 --target-ms 300
+```
+
+### Before / after (same 20-player, 64-tick, one-minute workload)
+
+| Case | Baseline median | Final median | Speedup | Baseline spread (IQR) | Final spread (IQR) | Alloc/update before → after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default layout HUD managed delta/format | 134.792 ms | **2.733 ms** | **49.3×** | 133.992–137.569 | 2.712–2.759 | 2,720.1 → **0.1 B** |
+| Center text HUD build | 134.695 ms | **67.091 ms** | **2.01×** | 130.929–137.237 | 65.338–68.994 | 15,331 → **3,831 B** |
+| Center image HUD build | 113.636 ms | **48.531 ms** | **2.34×** | 110.105–117.431 | 47.793–49.568 | 18,748 → **3,486 B** |
+| Accuracy math helpers | 0.448 ms | 0.493 ms | ~1.1× slower (noise; 0.01% of tick) | 0.446–0.452 | 0.489–0.510 | ~0 → 0 |
+
+The absolute baseline was captured in the initial low-load run; the final run had heavy unrelated desktop load.
+The benchmark also executes a frozen v0.3.0 layout model in every run as a paired control. In the final run that
+control took **167.534 ms** (IQR 164.100–170.212) versus **2.733 ms** for the production encoder, a **61.3×
+paired speedup**. Other final paired results:
+
+- Weapon-name normalization: 2.067 → 0.937 ms/min, 32 → 0 B/update.
+- Player-state lookup model: 0.269 → 0.0449 ms/min.
+- Per-pass allocation: baseline layout ~208.9 MB → ~7.7 KB (essentially just setting up a fresh benchmark
+  encoder per pass; a live plugin encoder allocates zero per steady-state update).
+
+### One-time first-call initialization
+
+Measured separately before warmup (includes JIT/static initialization and is excluded from timed samples):
+
+| First call | Time | Allocated |
+| --- | ---: | ---: |
+| Layout encoder + tables | 3.712 ms | 105,512 B |
+| Center text builder + 801 fragment strings | 4.020 ms | 762,632 B |
+| Center image builder suffixes | 1.043 ms | 7,728 B |
+
+The text fragment cache initializes only when center-text HTML is actually built; layout/image modes do not load
+it. All tables are fixed-size and bounded (no session/player-keyed cache).
+
+### Final remaining profile
+
+- **Layout combined**: 2.733 ms/server-minute = 35.6 ns/update = **~712 ns per 20-player tick** in managed code.
+  - Keys/position/visibility subset: 0.496 ms (6.5 ns/update). Most ticks hit the raw-button equality fast path.
+  - Accuracy with 0 shots: 2.534 ms (33.0 ns/update).
+  - Accuracy with 10 shots: 2.556 ms (33.3 ns/update); clean shot ticks cost ~0.02 ms total, because scans only
+    run on fire/hit/clear invalidation.
+  - Completely unchanged accuracy snapshot: 0.642 ms (8.4 ns/update), the fixed per-tick comparison floor.
+  - In this adversarial trace every player's displayed speed changes every tick and quality/gauge change often:
+    ~2.35 changed native-sink writes/update. The remaining work is float rounding/division, changed-bucket checks,
+    table lookup, and those unavoidable settle calls.
+- **Center text/image**: 67.1 / 48.5 ms/server-minute, allocating 147.1 / 133.9 MB/min—almost exactly the final
+  output strings (the API requires returning a complete string each refresh). No avoidable intermediate buffer or
+  object allocation remains in steady state.
+- **CPU / memory / I/O**: CPU is scalar managed code; working set is ~20 small memo objects (<16 KB, L1-resident)
+  plus fixed tables. There is no disk, database, async wait, background work, or managed network I/O in this path.
+  Native Source 2 reads/writes are outside the managed benchmark and could not be timed without a dedicated server.
+- **Memory lifetime**: 20,000 connect/push/clear/forget cycles over 64 slots return memo count to exactly zero;
+  forced-GC heap delta stays below the 256 KB assertion. `_players` now uses the same fixed slot lifecycle and
+  clears disconnects. Shot lists are bounded to 1–30. No retained growth was found.
+
+### Floor calculation and gap to 100×
+
+For the default layout path, 100× against baseline 134.792 ms requires **1.348 ms/min = 17.55 ns/update**.
+The final scalar encoder is 35.6 ns/update, leaving a 2.03× managed-compute gap.
+
+Minimum required work per update in the stress trace:
+
+1. Read/compare/update ~9 floats + flags (or exit after the first changed speed compare).
+2. Round/quantize displayed speed, quality, and gauge; two independent floating divisions plus rounding/branches.
+3. Reload preformatted strings/classes and issue ~2.35 changed-field setter calls.
+
+On a ~4 GHz core, 35.6 ns is ~140 cycles. Two divisions/rounds and branch/table work have a realistic scalar
+ILP floor of roughly 70–100 cycles (18–25 ns/update = **1.4–1.9 ms/min**) even if handwritten very tightly.
+That approaches the 100× managed target, but the actual plugin must also perform native pawn/weapon reads, entity
+validity checks, `GetPlayers`, and 180,000+ native HUD setter calls/min, whose latency is additional and cannot
+be removed by managed code. Therefore 100× for the full live plugin is not credible under the current CS2 API.
+
+For center text, the returned string alone is ~147 MB/min. Moving that at a practical single-core 20 GB/s copy
+floor takes ~7.4 ms before any formatting; 100× (1.348 ms) would require >109 GB/s solely for output—beyond
+single-core practical bandwidth. Center mode cannot approach 100× while retaining `PrintToCenterHtml(string)`.
+
+### Level-by-level exhaustion record
+
+1. **Algorithm / complexity** — kept: O(displayed fields), raw-input fast path, dirty-shot scanning only on
+   mutation, spectator-owner dedup. Every changed displayed field still needs a setter call; no asymptotic work
+   remains to remove without changing refresh/precision behavior.
+2. **Repeated work / caching** — kept: bounded preformatted number/limit/quality/slow strings, class tables,
+   fixed button rows, speed bars, dots, image suffixes, raw-value memo. Full-output memo would miss this trace
+   because speed changes every tick. No per-run/session result cache.
+3. **I/O** — no managed disk/DB/network/wait. Native calls already occur only for changed fields. Batching them
+   across the encoder boundary was measured (E5) and regressed 35%; reverted.
+4. **Data structures / memory** — kept: dense slot arrays, 9-bit key mask, packed verdict/hit state, typed memos,
+   final-string-only pooled rendering, exact allocation tests. Struct-record batching regressed; eliminated
+   dictionary keys removed ~209 MB/min layout allocation.
+5. **Parallelism / SIMD / GPU** — not applicable to the hot path: all 20 players' managed layout work is only
+   ~0.7 µs/tick, far below task/barrier overhead; snapshots are sparse object fields, and native HUD setters must
+   run on the game thread. No measured path can benefit without changing the engine-facing architecture.
+6. **Low-level JIT** — kept: struct generic sink devirtualization (no sink calls in optimized disassembly),
+   aggressive-inline small helpers/math, outlined cold formatters (frame 264→80 B, code 3,132→1,850 B), bit
+   gathers, lookup buckets with exact half-away rounding. Force-inlining the whole 1.8 KB encoder regressed and
+   was reverted (E13).
+7. **Architecture** — current C# path is already within ~2× of a scalar machine-code estimate. Remaining options
+   change contracts or require approval and are listed below. Center's string-copy floor is architectural.
+
+### Remaining ideas requiring approval
+
+- **Reduce layout refresh rate** (e.g. 64 Hz → 32 Hz): roughly **2×** layout CPU (about 1.4 ms/min; near 97×
+  paired / ~100× baseline in this model), but visibly lowers freshness/latency. 16 Hz gives ~4× at much worse
+  jitter. This is a precision/behavior change, so not implemented.
+- **Directly mutate `CCSCustomHudLayout` per-player state arrays** instead of CSharp per-field setters: removes
+  setter dispatch/native overhead only; managed encoder stays ≥2.7 ms (at most ~2× end-to-end if native calls
+  dominate). Requires unsafe/internal engine layout knowledge and a game-runtime test server.
+- **Native C++/Rust hot core via interop**: estimated **1.3–2×** on encoder compute at best, not enough alone
+  and adds a major runtime/language dependency plus marshaling; requires approval.
+- **Coarser quantization/hysteresis** (update only every N speed units): can cut changed writes/calls
+  substantially (1.5–3× depending threshold) but lowers on-screen precision; not implemented.
+- **Center-mode redesign** to a custom layout-style delta channel: removes the complete-string bottleneck and
+  could reach layout-like gains, but changes the mode's architecture and already exists as the default `layout`
+  mode with the Workshop addon. Public API/format change needs approval.
+
+**Conclusion**: default layout managed work improved **49.3× against recorded baseline (61.3× paired)**,
+center modes improved **2.0–2.3×**, allocation dropped by thousands of times in layout and ~4–5× in center,
+and no retention leak exists in the tested lifecycle. The 100× managed target was not reached; the measured
+profile, bandwidth floor for center, scalar compute floor for layout, and rejected experiments support stopping
+under the exhaustion rule rather than claiming 100×.
