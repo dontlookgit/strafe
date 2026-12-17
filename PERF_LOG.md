@@ -127,3 +127,58 @@ complete-string constraint.
 - **Result**: baseline above; 120+16 golden checks passed. Layout/center path allocation is 2.7–18.7 KB/update;
   accuracy math is 0.45 ms/min.
 - **Decision**: keep the harness and correctness lock. Use layout encoder as primary optimization target.
+
+### E1 — Typed delta encoder replaces string-key memo
+
+- **Hypothesis**: most layout CPU and allocation is building dictionary keys and eagerly formatting every field
+  every tick; typed per-slot fields, bitmasks for keys/hits, packed verdict codes for dots, and static class names
+  should remove nearly all of it.
+- **Change**: added `LayoutHudEncoder` plus a tiny `ILayoutHudSink` engine boundary. `LayoutHud` now only owns
+  entity lifecycle and forwards the encoder's exact setter stream. Added a 427-event golden scenario covering
+  force reset, hide/show, all toggles, positions/clamping, no-gun, shot clear/add/trim, hit enrichment, punch
+  mutation, slot forget/reuse, and four simultaneous slots.
+- **Correctness**: 120 HUD cases + 16 metric probes + all 427 ordered layout events exactly match v0.3.0.
+- **Result (same run)**: legacy 178.4 ms vs encoder 19.80 ms/min, **9.0×**; allocation 2,720 → 71.9 B/update.
+  A finer breakdown showed keys-only ≈1 ms, accuracy without shots ≈14 ms, shot scan ≈2 ms.
+- **Decision**: keep.
+
+### E2 — Precomputed bounded display strings/classes
+
+- **Hypothesis**: E1's remaining 72 B/update comes from per-update speed/quality/limit/slow floating-format
+  interpolation and gauge class concatenation.
+- **Change**: precompute culture-correct strings for displayed integers 0–1024, quality 0–100, slowed 0–100,
+  limits 0–1024, plus `g0..g50` classes. Out-of-range values retain the original formatting fallback. The tables
+  are fixed-size (no growth/cache-by-input map) and total well under 200 KB.
+- **Correctness**: all 120+16+427 golden checks pass.
+- **Result (same run)**: legacy 177.1 ms vs encoder 6.52 ms/min, **27.2×**; allocation 0.1 B/update.
+  Keys-only 1.01 ms; accuracy+10 shots 5.52 ms.
+- **Decision**: keep.
+
+### E3 — Event-driven shot dirtying + compact button mapping
+
+- **Hypothesis**: scanning the 10-shot list every tick is wasted work because it only changes on weapon fire,
+  bullet hit enrichment, clear, or slot reset. Buttons can also use a branchless bit gather and skip the whole
+  path while the raw button word is unchanged.
+- **Change**: `PlayerState.Shots` mutations now call `LayoutHud.InvalidateShots(slot)`; the memo stores a dirty
+  bit and rescans only when set or forced. Encoder accepts the concrete `List<ShotRecord>`. Compressed the nine
+  displayed button bits with shifts/masks, added a last-raw-button fast path, and marked tiny helpers for
+  inlining. Shot history remains bounded; invalidation allocates nothing.
+- **Correctness**: all golden checks pass, including un-notified mutations in the original reference generator
+  versus explicit invalidation in the production scenario.
+- **Result (same run)**: legacy 187.4 ms vs encoder 4.64 ms/min, **40.4×**; allocation remains 0.1 B/update.
+  Keys-only 1.09 ms; accuracy+10 shots 3.39 ms. Keys-only then measured 0.635 ms after the raw-button path.
+- **Decision**: keep.
+
+### E4 — Raw display-input fast path
+
+- **Hypothesis**: an unchanged accuracy snapshot still paid all verdict/quality/gauge/string-bucket calculations;
+  an unchanged-state profile measured 1.41 ms/min (~18 ns/update).
+- **Change**: memo stores the exact float/bool/ratio inputs that affect displayed accuracy. When they are equal
+  and shots are clean, return after position/visibility handling. The first comparison is speed, so a continuously
+  moving player exits immediately with little overhead.
+- **Correctness**: all golden checks pass.
+- **Result (11-sample run)**: legacy 179.3 ms vs encoder 3.26 ms/min, **55.0×**; allocation 0.1 B/update.
+  Unchanged-state accuracy fell from 1.41 to 0.865 ms. Dynamic stress profile: keys 0.674 ms, accuracy+10 shots
+  3.14 ms, accuracy math 0.572 ms.
+- **Decision**: keep. The remaining dynamic cost is ~2.35 changed-value sink writes per update; next target is
+  batching those writes across the encoder/sink boundary and reducing per-change calculation.

@@ -267,6 +267,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
             ShotInSpray = pawn.ShotsFired + 1,
         });
         while (st.Shots.Count > Config.ShotHistory) st.Shots.RemoveAt(0);
+        _hud.InvalidateShots(shooter.Slot);
         return HookResult.Continue;
     }
 
@@ -294,6 +295,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
             if (Config.Debug)
                 Console.WriteLine($"[strafe] hit by {attacker.PlayerName}: engine total={ev.InaccuracyTotal * 1000f:0.00} move={ev.InaccuracyMove * 1000f:0.00} " +
                                   $"air={ev.InaccuracyAir * 1000f:0.00} est total={shot.State.TotalInaccuracy * 1000f:0.00} recoilIdx={ev.RecoilIndex:0.0} punch={ev.AimPunchX:0.00},{ev.AimPunchY:0.00}");
+            _hud.InvalidateShots(attacker.Slot);
             break;
         }
         return HookResult.Continue;
@@ -407,6 +409,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
     {
         if (p == null) return;
         State(p).Shots.Clear();
+        _hud.InvalidateShots(p.Slot);
         cmd.ReplyToCommand("[strafe] shot history cleared");
     }
 }

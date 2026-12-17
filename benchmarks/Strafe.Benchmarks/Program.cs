@@ -47,6 +47,7 @@ internal static class Program
         for (int i = 0; i < 2; i++)
         {
             RunLegacyLayout(inputs, states, shots);
+            RunCurrentLayout(inputs, states, shots);
             RunTextHud(inputs, states, shots, recoveringRatio);
             RunImageHud(inputs, states, shots, imageBase, recoveringRatio);
             RunAccuracyMath(inputs, states, shots, recoveringRatio);
@@ -56,6 +57,16 @@ internal static class Program
         {
             Measure("legacy-layout (v0.3.0 memo/format)", LayoutUpdates, samples, warmup, targetMs,
                 () => RunLegacyLayout(inputs, states, shots)),
+            Measure("current-layout encoder", LayoutUpdates, samples, warmup, targetMs,
+                () => RunCurrentLayout(inputs, states, shots)),
+            Measure("  profile: keys only", LayoutUpdates, samples, warmup, targetMs,
+                () => RunCurrentLayout(inputs, states, shots, showKeys: true, showAccuracy: false)),
+            Measure("  profile: accuracy, 0 shots", LayoutUpdates, samples, warmup, targetMs,
+                () => RunCurrentLayout(inputs, states, [], showKeys: false, showAccuracy: true)),
+            Measure("  profile: accuracy, 10 shots", LayoutUpdates, samples, warmup, targetMs,
+                () => RunCurrentLayout(inputs, states, shots, showKeys: false, showAccuracy: true)),
+            Measure("  profile: unchanged accuracy", LayoutUpdates, samples, warmup, targetMs,
+                () => RunUnchangedCurrentLayout(states, shots)),
             Measure("center-text Build", CenterUpdates, samples, warmup, targetMs,
                 () => RunTextHud(inputs, states, shots, recoveringRatio)),
             Measure("center-image Build", CenterUpdates, samples, warmup, targetMs,
@@ -277,6 +288,36 @@ internal static class Program
         return sink;
     }
 
+    private static long RunCurrentLayout(InputFrame[] inputs, AccuracySnapshot[] states, List<ShotRecord> shots,
+                                         bool showKeys = true, bool showAccuracy = true)
+    {
+        var sink = new CountingLayoutSink();
+        var encoder = new LayoutHudEncoder(sink);
+        int cursor = 0;
+        for (int tick = 0; tick < Ticks; tick++)
+        {
+            for (int p = 0; p < PlayerCount; p++, cursor++)
+            {
+                ref readonly var f = ref inputs[cursor];
+                ApplyFrame(states[p], in f, p);
+                encoder.Push(p, null!, f.Buttons, states[p], shots, showKeys, showAccuracy, 0.25f, p % 16, (p + 6) % 16, (p + 5) % 16);
+            }
+        }
+        return sink.Checksum();
+    }
+
+    private static long RunUnchangedCurrentLayout(AccuracySnapshot[] states, List<ShotRecord> shots)
+    {
+        var sink = new CountingLayoutSink();
+        var encoder = new LayoutHudEncoder(sink);
+        for (int tick = 0; tick < Ticks; tick++)
+        {
+            for (int p = 0; p < PlayerCount; p++)
+                encoder.Push(p, null!, 0, states[p], shots, false, true, 0.25f, p % 16, (p + 6) % 16, (p + 5) % 16);
+        }
+        return sink.Checksum();
+    }
+
     private static long RunImageHud(InputFrame[] inputs, AccuracySnapshot[] states, List<ShotRecord> shots, string baseUrl, float recoveringRatio)
     {
         long sink = 0;
@@ -451,6 +492,24 @@ internal static class Program
     {
         public readonly Dictionary<string, string> Sent = new();
         public bool Force = true;
+    }
+
+    private sealed class CountingLayoutSink : ILayoutHudSink
+    {
+        private long _hash = 17;
+        private long _calls;
+
+        public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value)
+        {
+            _calls++;
+        }
+
+        public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string className, bool on)
+        {
+            _calls++;
+        }
+
+        public long Checksum() => unchecked(_hash * 31 + _calls);
     }
 
     private readonly record struct Result(

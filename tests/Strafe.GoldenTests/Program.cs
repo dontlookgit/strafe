@@ -73,6 +73,20 @@ internal static class Program
             Console.Error.WriteLine($"Metric count changed: expected {expected.Metrics.Count}, actual {actual.Metrics.Count}");
             failures++;
         }
+        for (int i = 0; i < Math.Min(expected.LayoutEvents.Count, actual.LayoutEvents.Count); i++)
+        {
+            if (expected.LayoutEvents[i] != actual.LayoutEvents[i])
+            {
+                Console.Error.WriteLine($"Layout event mismatch at {i}: expected '{expected.LayoutEvents[i]}', actual '{actual.LayoutEvents[i]}'");
+                failures++;
+                break;
+            }
+        }
+        if (expected.LayoutEvents.Count != actual.LayoutEvents.Count)
+        {
+            Console.Error.WriteLine($"Layout event count changed: expected {expected.LayoutEvents.Count}, actual {actual.LayoutEvents.Count}");
+            failures++;
+        }
 
         if (failures != 0)
         {
@@ -80,7 +94,7 @@ internal static class Program
             return 1;
         }
 
-        Console.WriteLine($"PASS: {actual.Cases.Count} HUD cases and {actual.Metrics.Count} metric probes exactly match the original outputs");
+        Console.WriteLine($"PASS: {actual.Cases.Count} HUD cases, {actual.Metrics.Count} metric probes, and {actual.LayoutEvents.Count} layout events exactly match the original outputs");
         return 0;
     }
 
@@ -147,7 +161,8 @@ internal static class Program
             }
         }
 
-        return new GoldenSet(cases, metrics);
+        var layoutEvents = RunActualLayoutScenario();
+        return new GoldenSet(cases, metrics, layoutEvents);
     }
 
     private static List<ShotRecord> BuildShots(int shotCase, bool isGun)
@@ -195,8 +210,128 @@ internal static class Program
         return records;
     }
 
-    private sealed record GoldenSet(List<GoldenCase> Cases, List<string> Metrics);
+    private static List<string> RunActualLayoutScenario()
+    {
+        var sink = new RecordingLayoutSink();
+        var encoder = new LayoutHudEncoder(sink);
+        RunLayoutScenario(
+            (slot, buttons, snapshot, shots, showKeys, showAcc, ratio, x, y, accY) =>
+                encoder.Push(slot, null!, buttons, snapshot, shots, showKeys, showAcc, ratio, x, y, accY),
+            slot => encoder.Hide(slot),
+            slot => encoder.ResetSlot(slot),
+            slot => encoder.ForgetSlot(slot),
+            slot => encoder.InvalidateShots(slot));
+        return sink.Events;
+    }
+
+    private static void RunLayoutScenario(
+        Action<int, PlayerButtons, AccuracySnapshot, List<ShotRecord>, bool, bool, float, int, int, int> push,
+        Action<int> hide, Action<int> reset, Action<int> forget, Action<int> shotsChanged)
+    {
+        var baseSnap = Snapshot("ak47", true, true, 84.6f, 250, 85, 237.5f, 1, false, false, false, 0.005f, 0.001f, 0.002f, 0, 1.25f);
+        var shots = BuildShots(4, true);
+        const float ratio = 0.25f;
+        int s = 0;
+
+        push(s, PlayerButtons.Forward | PlayerButtons.Attack, baseSnap, shots, true, true, ratio, 3, 6, 5);
+        push(s, PlayerButtons.Forward | PlayerButtons.Attack, baseSnap, shots, true, true, ratio, 3, 6, 5); // unchanged
+        baseSnap.Speed = 84.8f; // same rounded speed, quality/gauge may move
+        push(s, PlayerButtons.Forward | PlayerButtons.Speed, baseSnap, shots, true, true, ratio, 3, 6, 5);
+        baseSnap.Speed = 178.4f;
+        baseSnap.VelocityModifier = 0.5f;
+        baseSnap.PenaltyInaccuracy = 0.012f;
+        push(s, PlayerButtons.Moveleft | PlayerButtons.Duck | PlayerButtons.Jump | PlayerButtons.Attack2, baseSnap, shots, true, true, ratio, 9, 15, 0);
+        push(s, 0, baseSnap, shots, false, true, ratio, 9, 15, 0);
+        hide(s);
+        push(s, PlayerButtons.Moveleft | PlayerButtons.Duck, baseSnap, shots, true, true, ratio, 9, 15, 0);
+        push(s, PlayerButtons.Duck, baseSnap, shots, false, false, ratio, 9, 15, 0);
+        hide(s);
+        push(s, PlayerButtons.Duck, baseSnap, shots, true, true, ratio, 20, -4, 99); // clamped positions
+        reset(s);
+        push(s, PlayerButtons.Duck, baseSnap, shots, true, true, ratio, 20, -4, 99);
+
+        shots.Clear();
+        shotsChanged(s);
+        push(s, PlayerButtons.Duck, baseSnap, shots, true, true, ratio, 20, -4, 99);
+        shots.Add(BuildShot(ShotVerdict.Accurate, 1, false));
+        shotsChanged(s);
+        push(s, PlayerButtons.Duck, baseSnap, shots, true, true, ratio, 20, -4, 99);
+        for (int i = 1; i < 12; i++) shots.Add(BuildShot((ShotVerdict)(i % 4), i + 1, i == 11));
+        while (shots.Count > 10) shots.RemoveAt(0);
+        shotsChanged(s);
+        push(s, 0, baseSnap, shots, true, true, ratio, 20, -4, 99);
+        shots[4].HasEngineData = true;
+        shots[4].AimPunchPitch = 0.8f;
+        shotsChanged(s);
+        push(s, 0, baseSnap, shots, true, true, ratio, 20, -4, 99);
+        shots[^1].HasEngineData = true;
+        shots[^1].AimPunchPitch = 1.25f;
+        shots[^1].AimPunchYaw = -0.45f;
+        shotsChanged(s);
+        push(s, 0, baseSnap, shots, true, true, ratio, 20, -4, 99);
+
+        var noGun = Snapshot("", false, true, 36.2f, 250, 85, 237.5f, 1, false, false, false, 0, 0, 0, 0, 0);
+        push(s, 0, noGun, shots, true, true, ratio, 20, -4, 99);
+        reset(s);
+        push(s, 0, noGun, shots, true, true, ratio, 20, -4, 99);
+        push(s, 0, baseSnap, shots, true, true, ratio, 20, -4, 99);
+
+        forget(s);
+        push(s, 0, baseSnap, shots, true, true, ratio, 20, -4, 99);
+        for (int slot = 1; slot <= 4; slot++)
+        {
+            var snap = AccuracyModel.Clone(baseSnap);
+            snap.Speed = slot * 37.3f;
+            snap.VelocityModifier = slot == 3 ? 0.67f : 1;
+            push(slot, slot % 2 == 0 ? PlayerButtons.Forward : PlayerButtons.Back, snap, BuildShots(slot, slot != 2), slot != 4, true, ratio, slot, 16 - slot, slot);
+        }
+        hide(3);
+        forget(2);
+    }
+
+    private static ShotRecord BuildShot(ShotVerdict verdict, int index, bool hit)
+    {
+        var state = new AccuracySnapshot
+        {
+            Weapon = "ak47",
+            IsGun = true,
+            Speed = 20f + index * 13f,
+            MaxSpeed = 250,
+            AccurateSpeed = 85,
+            FullMoveSpeed = 237.5f,
+            VelocityModifier = 1,
+            OnGround = verdict != ShotVerdict.Airborne,
+            BaseInaccuracy = 0.005f,
+            PenaltyInaccuracy = 0.001f * index,
+            MoveInaccuracy = 0.002f,
+            AirInaccuracy = 0.02f,
+            IncludeRecoil = true,
+        };
+        return new ShotRecord
+        {
+            State = state,
+            Verdict = verdict,
+            Tick = 100 + index,
+            ShotInSpray = index,
+            HasEngineData = hit,
+            EngineTotal = hit ? 0.007f : 0,
+            AimPunchPitch = hit ? 0.2f : 0,
+        };
+    }
+
+    private sealed record GoldenSet(List<GoldenCase> Cases, List<string> Metrics, List<string> LayoutEvents);
     private sealed record GoldenCase(string Name, string TextHud, string ImageHud);
+
+    private sealed class RecordingLayoutSink : ILayoutHudSink
+    {
+        public readonly List<string> Events = new();
+
+        public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value)
+            => Events.Add($"T\t{slot}\t{panelId}\t{value}");
+
+        public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string className, bool on)
+            => Events.Add($"C\t{slot}\t{panelId}\t{className}\t{(on ? "1" : "0")}");
+    }
 
     private static AccuracySnapshot Snapshot(
         string weapon, bool isGun, bool onGround, float speed, float maxSpeed, float accurateSpeed, float fullMoveSpeed,
