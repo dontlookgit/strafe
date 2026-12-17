@@ -1,0 +1,129 @@
+# Strafe performance log
+
+## Environment and method
+
+- Date: 2026-12-18
+- Workspace: `C:\Users\dontlook\Documents\Projects\C#\strafe`
+- Host: Windows x64, 8 logical processors
+- Installed SDK/runtime: .NET SDK 11.0.100 / runtime 11.0.0
+- Plugin target framework: `net10.0` (unchanged)
+- Benchmark/test host: `net10.0` with `RollForward=Major`, because only the .NET 11 runtime is installed on this machine.
+- Build configuration: Release, 0 warnings / 0 errors.
+- Host load note: a running `cs2.exe` process owned by the desktop session was left untouched.
+
+No dedicated CS2 server/container is available in this workspace, so native Source 2 entity reads and HUD RPC calls
+cannot be timed directly. The repeatable benchmark measures the complete managed per-tick hot path in isolation:
+formatting, memo/delta decisions, allocations, and the text/image HUD builders. Engine calls are represented by
+sink writes only in the encoder cases and are deliberately excluded from CPU totals. The legacy layout case is a
+frozen copy of the original `LayoutHud.Push` managed logic; later rounds compare it with the live production
+encoder on identical inputs.
+
+### Workload
+
+One minute on a 64-tick server with 20 human players in the default layout HUD mode:
+
+- 3,840 ticks × 20 players = **76,800 player updates/pass**.
+- Deterministic movement traces include acceleration/deceleration, strafing, shift/crouch/jump, tag slowdown,
+  changing weapon inaccuracy, recoil toggling, and four shot verdicts.
+- Each player starts with the configured 10-shot history; the last two records include engine hit enrichment.
+- Center modes use their default every-second-tick refresh: 1,920 refreshes × 20 = **38,400 builds/pass**.
+- Benchmark runs 2 warmups and 9 timed samples by default, adapts inner repetitions to a 250 ms sample, and
+  reports median, IQR, p95, min–max, allocated bytes/update, and a checksum over output consumption.
+
+Commands:
+
+```powershell
+pwsh -File benchmarks/run.ps1 -Samples 11 -Warmup 3 -TargetMs 300
+pwsh -File tests/run.ps1
+```
+
+The first command restores/builds (normal developer environment), then runs the Release binary. In the restricted
+workspace sandbox, the equivalent `--no-restore` / `--no-build` commands were used after one approved restore.
+
+### Golden correctness lock
+
+There was no existing test suite. `tests/Strafe.GoldenTests` now checks full string equality against
+`tests/golden/hud-golden.json`, generated from untouched v0.3.0:
+
+- 120 HUD cases covering keys/accuracy on and off, no gun, pistol, rifle, SMG, scoped AWP, ducked recoil,
+  shotgun at speed cap, machine gun, six button patterns, 0/1/3/7/10 shots, all verdicts, hit markers, punch,
+  tag slowdown, two recoil ratios, and image URLs with/without a trailing slash.
+- 16 metric probes covering verdict, quality, total inaccuracy, and every cloned snapshot field.
+
+## Baseline (untouched v0.3.0, 2026-12-18)
+
+Command: `dotnet run --project benchmarks/Strafe.Benchmarks -c Release --no-build -- --samples 11 --warmup 3 --target-ms 300`
+
+| Case | Median ms / server-minute | IQR ms | p95 ms | min–max ms | ns/update | B/update |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Legacy layout memo + formatting | 134.792 | 133.992–137.569 | 140.247 | 132.553–140.562 | 1,755.1 | 2,720.1 |
+| Center text `HudRenderer.Build` | 134.695 | 130.929–137.237 | 139.484 | 128.126–139.844 | 3,507.7 | 15,331.2 |
+| Center image `ImageHud.Build` | 113.636 | 110.105–117.431 | 128.199 | 108.207–131.618 | 2,959.3 | 18,748.3 |
+| Accuracy model math | 0.448 | 0.446–0.452 | 0.458 | 0.442–0.462 | 5.8 | ~0 |
+
+Derived per server-minute totals at 20 active players:
+
+- Layout formatting: **~209 MB allocated/min**, ~9.0 CPU-seconds/hour of managed work.
+- Center text: **~589 MB allocated/min**, ~8.1 CPU-seconds/hour.
+- Center image: **~720 MB allocated/min**, ~6.8 CPU-seconds/hour.
+- Accuracy arithmetic: ~0.027 CPU-seconds/hour; it is not the bottleneck.
+
+## Initial profiling and floor estimate
+
+### Where the baseline time goes
+
+- **CPU**: managed string formatting and dictionary construction dominate. The legacy layout path constructs
+  approximately two dictionary keys per panel field and interpolates every visible number every tick, even
+  when the value is unchanged. Center builders allocate and format a complete HTML document every refresh.
+- **Memory/allocation**: 2.7–18.7 KB is allocated per update. At the baseline rate this is 209–720 MB/min,
+  causing unnecessary Gen0 collections and managed-heap pressure in a 64/128-tick game loop.
+- **Native interop**: `LayoutHud` already suppresses unchanged setter calls; native call count is bounded by
+  changed HUD fields, not player-ticks. Actual Source 2 call latency requires a server and is not measured here.
+- **I/O, network, database, waiting**: none in the measured tick path. Network/IPC happens inside CS2 only for
+  emitted HUD deltas. No disk, DB, or async wait occurs in the managed loop.
+- **Startup**: config/entity setup is one-time and outside the per-tick budget.
+
+### Lower-bound model
+
+The task must at minimum:
+
+1. Visit each active viewer once per tick, resolve the viewed pawn/shot history, and compare quantized displayed
+   values with the previous frame.
+2. For each changed displayed value, produce its text/class payload and invoke the corresponding native setter.
+3. Center mode must additionally materialize the complete HTML string because `PrintToCenterHtml(string)` takes
+   a complete document. Given its baseline ~15 KB/update allocation and 38,400 updates/min, it must write/copy
+   roughly 589 MB/min even with much lower formatting overhead.
+
+For layout mode, a zero-allocation fixed-size memo makes the unchanged-field cost only a handful of comparisons.
+Assuming a conservative ~20–40 ns per player update for visiting, quantizing and comparing (~10–25 integer ops
+per visible field on a 4–5 GHz core), the managed floor is roughly **1.5–3.1 ms/server-minute** before any
+native calls. The 100× target against 134.8 ms is **1.35 ms/server-minute**; it is aggressive but plausible when
+mapping most updates to reused strings/static enum IDs and avoiding all unchanged formatting. The measured
+accuracy floor (~0.45 ms/min) fits inside that budget.
+
+For center text/image, writing 589–720 MB/min on one core gives a pure bandwidth floor of roughly 5–20 ms/min
+depending on cache/memory throughput, so 100× overall is unlikely without changing center-mode delivery/API.
+The primary/default layout path is the first target; center rendering will be optimized within the unavoidable
+complete-string constraint.
+
+### Memory-lifetime audit (initial)
+
+- `StrafePlugin._players`: removed on `OnClientDisconnect`; contains bounded shot lists (`ShotHistory` clamped
+  1–30). No unbounded history found.
+- `LayoutHud._memo`: removed on disconnect and cleared on detach/spawn; each slot's dictionary is bounded to the
+  number of HUD fields (~50), though repeated string keys/values heavily churn the Gen0 heap.
+- Delayed spawn/rebuild callbacks are one-shot timers. `ResetSlot` does not create a memo entry.
+- No static growable cache, unmanaged allocation, event-handler re-registration, or background producer exists.
+- The main issue found so far is **allocation rate**, not retention. After the encoder is isolated, a churn test
+  will explicitly compare memo entry counts before/after disconnect/forget cycles.
+
+## Experiment log
+
+### E0 — Setup and baseline
+
+- **Hypothesis**: formatting and dictionary/string construction, rather than accuracy arithmetic, dominate each
+  tick; memory is churned heavily but retained state is bounded.
+- **Change**: added benchmark, golden characterization outputs, and scripts only. No production source changed.
+- **Result**: baseline above; 120+16 golden checks passed. Layout/center path allocation is 2.7–18.7 KB/update;
+  accuracy math is 0.45 ms/min.
+- **Decision**: keep the harness and correctness lock. Use layout encoder as primary optimization target.
