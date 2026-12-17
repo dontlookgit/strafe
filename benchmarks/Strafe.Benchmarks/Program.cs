@@ -599,10 +599,10 @@ internal static class Program
             _calls = 0;
         }
 
-        public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value)
+        public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController player, string panelId, string value)
             => _calls++;
 
-        public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string className, bool on)
+        public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController player, string panelId, string className, bool on)
             => _calls++;
 
         public long Checksum() => unchecked(_hash * 31 + _calls);

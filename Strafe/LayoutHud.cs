@@ -111,7 +111,7 @@ internal sealed class LayoutHud
     public void Hide(CCSPlayerController viewer)
     {
         if (!HasEntity) return;
-        _encoder.Hide(viewer.Slot);
+        _encoder.Hide(viewer.Slot, viewer);
     }
 
     public void Push(CCSPlayerController viewer, PlayerButtons buttons, AccuracySnapshot s, List<ShotRecord> shots,
@@ -126,10 +126,10 @@ internal sealed class LayoutHud
         private readonly LayoutHud _owner;
         public EntitySink(LayoutHud owner) => _owner = owner;
 
-        public void SetText(int slot, CCSPlayerController? player, string panelId, string value)
-            => _owner.ApplyText(player!, panelId, value);
+        public void SetText(int slot, CCSPlayerController player, string panelId, string value)
+            => _owner.ApplyText(player, panelId, value);
 
-        public void SetHasClass(int slot, CCSPlayerController? player, string panelId, string className, bool on)
-            => _owner.ApplyClass(player!, panelId, className, on);
+        public void SetHasClass(int slot, CCSPlayerController player, string panelId, string className, bool on)
+            => _owner.ApplyClass(player, panelId, className, on);
     }
 }

@@ -310,6 +310,18 @@ complete-string constraint.
   209.9 ms (65.2×), weapon reuse 0.987 vs 2.35 ms, center text 77.8 ms, image 53.3 ms.
 - **Decision**: keep.
 
+### E15 — Fix null viewer on layout hide path (server-reported regression)
+
+- **Report**: server log showed `ArgumentNullException (Parameter 'player')` from
+  `LayoutHudEncoder.Hide` → `StrafePlugin.LayoutTick` every tick (31 sampled exceptions, with log rate limiting).
+- **Cause**: the encoder refactor changed `Hide(int slot)` to forward `null` to the engine sink, while
+  `SetHasClassForPlayer` requires the concrete `CCSPlayerController`.
+- **Change**: `Hide` now takes the non-null controller from `LayoutHud.Hide(viewer)` and forwards it; all sink
+  methods use non-nullable controller parameters, and the recording test sink rejects null to catch regressions.
+- **Correctness**: 120 HUD cases, 16 metric probes, 427 ordered layout events (including hide transitions), and
+  memory stress all pass. Benchmark build has zero warnings and performance remains in the expected range.
+- **Decision**: keep; repackage for server testing.
+
 ## Final profile and proof of exhaustion
 
 Final measurement command:

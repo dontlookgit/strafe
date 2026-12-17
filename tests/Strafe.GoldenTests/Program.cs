@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Runtime.CompilerServices;
 using CounterStrikeSharp.API;
 using Strafe;
 
@@ -11,6 +12,10 @@ namespace Strafe.GoldenTests;
 /// </summary>
 internal static class Program
 {
+    private static readonly CounterStrikeSharp.API.Core.CCSPlayerController TestPlayer =
+        (CounterStrikeSharp.API.Core.CCSPlayerController)RuntimeHelpers.GetUninitializedObject(
+            typeof(CounterStrikeSharp.API.Core.CCSPlayerController));
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -224,8 +229,8 @@ internal static class Program
         var encoder = new LayoutHudEncoder<RecordingLayoutSink>(sink);
         RunLayoutScenario(
             (slot, buttons, snapshot, shots, showKeys, showAcc, ratio, x, y, accY) =>
-                encoder.Push(slot, null!, buttons, snapshot, shots, showKeys, showAcc, ratio, x, y, accY),
-            slot => encoder.Hide(slot),
+                encoder.Push(slot, TestPlayer, buttons, snapshot, shots, showKeys, showAcc, ratio, x, y, accY),
+            slot => encoder.Hide(slot, TestPlayer),
             slot => encoder.ResetSlot(slot),
             slot => encoder.ForgetSlot(slot),
             slot => encoder.InvalidateShots(slot));
@@ -366,7 +371,7 @@ internal static class Program
         {
             int slot = cycle % slots;
             encoder.ResetSlot(slot);
-            encoder.Push(slot, null!, PlayerButtons.Forward | PlayerButtons.Attack, snapshot, shots,
+            encoder.Push(slot, TestPlayer, PlayerButtons.Forward | PlayerButtons.Attack, snapshot, shots,
                 true, true, 0.25f, slot % 16, (slot + 3) % 16, slot % 16);
             encoder.InvalidateShots(slot);
             encoder.ForgetSlot(slot);
@@ -380,12 +385,12 @@ internal static class Program
         if (after - before > 256 * 1024) failures++;
 
         for (int slot = 0; slot < slots; slot++)
-            encoder.Push(slot, null!, PlayerButtons.Back, snapshot, shots, true, true, 0.25f, slot % 16, 2, 3);
+            encoder.Push(slot, TestPlayer, PlayerButtons.Back, snapshot, shots, true, true, 0.25f, slot % 16, 2, 3);
         if (encoder.MemoCount != slots) failures++;
         for (int slot = 0; slot < slots; slot++) encoder.ForgetSlot(slot);
         if (encoder.MemoCount != 0) failures++;
 
-        encoder.Push(7, null!, 0, snapshot, shots, true, true, 0.25f, 0, 0, 0);
+        encoder.Push(7, TestPlayer, 0, snapshot, shots, true, true, 0.25f, 0, 0, 0);
         encoder.Clear();
         if (encoder.MemoCount != 0) failures++;
 
@@ -429,17 +434,23 @@ internal static class Program
         public List<string> Events;
         public RecordingLayoutSink() => Events = new();
 
-        public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value)
-            => Events.Add($"T\t{slot}\t{panelId}\t{value}");
+        public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController player, string panelId, string value)
+        {
+            if (player is null) throw new ArgumentNullException(nameof(player));
+            Events.Add($"T\t{slot}\t{panelId}\t{value}");
+        }
 
-        public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string className, bool on)
-            => Events.Add($"C\t{slot}\t{panelId}\t{className}\t{(on ? "1" : "0")}");
+        public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController player, string panelId, string className, bool on)
+        {
+            if (player is null) throw new ArgumentNullException(nameof(player));
+            Events.Add($"C\t{slot}\t{panelId}\t{className}\t{(on ? "1" : "0")}");
+        }
     }
 
     private struct NullLayoutSink : ILayoutHudSink
     {
-        public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value) { }
-        public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string className, bool on) { }
+        public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController player, string panelId, string value) { }
+        public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController player, string panelId, string className, bool on) { }
     }
 
     private static AccuracySnapshot Snapshot(

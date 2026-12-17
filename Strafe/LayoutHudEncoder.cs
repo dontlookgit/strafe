@@ -8,8 +8,8 @@ namespace Strafe;
 /// <summary>The two engine writes used by the layout HUD, expressed without panel-key dictionaries.</summary>
 internal interface ILayoutHudSink
 {
-    void SetText(int slot, CCSPlayerController? player, string panelId, string value);
-    void SetHasClass(int slot, CCSPlayerController? player, string panelId, string className, bool on);
+    void SetText(int slot, CCSPlayerController player, string panelId, string value);
+    void SetHasClass(int slot, CCSPlayerController player, string panelId, string className, bool on);
 }
 
 /// <summary>
@@ -91,11 +91,11 @@ internal sealed class LayoutHudEncoder<TSink>
         if ((uint)slot < (uint)_memo.Length && _memo[slot] is { } memo) memo.ShotsDirty = true;
     }
 
-    public void Hide(int slot)
+    public void Hide(int slot, CCSPlayerController player)
     {
         var memo = Memo(slot);
-        SetClass(null, slot, memo, PanelKeys, "shown", false, ref memo.KeysShown);
-        SetClass(null, slot, memo, PanelAcc, "shown", false, ref memo.AccShown);
+        SetClass(player, slot, memo, PanelKeys, "shown", false, ref memo.KeysShown);
+        SetClass(player, slot, memo, PanelAcc, "shown", false, ref memo.AccShown);
     }
 
     public void Push(int slot, CCSPlayerController player, PlayerButtons buttons, AccuracySnapshot s,
@@ -325,7 +325,7 @@ internal sealed class LayoutHudEncoder<TSink>
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void SetClass(CCSPlayerController? player, int slot, SlotMemo memo, string panelId, string className,
+    private void SetClass(CCSPlayerController player, int slot, SlotMemo memo, string panelId, string className,
                           bool value, ref bool stored)
     {
         if (!memo.Force && stored == value) return;
