@@ -201,3 +201,19 @@ complete-string constraint.
 - **Result**: legacy 175.9 ms vs encoder 3.05 ms/min, **57.6×**; keys 0.636 ms, unchanged accuracy 0.796 ms,
   accuracy+10 shots 2.74 ms. Alloc remains 0.1 B/update.
 - **Decision**: keep.
+
+### E7 — Direct pooled-buffer HTML rendering for center modes
+
+- **Hypothesis**: center builders spend most of their time allocating/growing `StringBuilder`s and materializing
+  intermediate colors, keys, rows, and formatted substrings. The returned HTML string is the only unavoidable
+  allocation.
+- **Change**: added reusable `HtmlBuffer` (rented pooled char storage, exact-size final string, overflow growth)
+  and rewrote `HudRenderer.Build` / `ImageHud.Build` to append directly into it. Precomputed static text-key
+  fragments; numeric fields use `float.TryFormat` with the same format/culture. Public signatures and output
+  formatting are unchanged.
+- **Correctness**: all 120 HUD cases + 16 metrics + 427 layout events remain byte-for-byte identical. The mismatch
+  diagnostics now report the first differing index and context.
+- **Result (same 11-sample run)**: text center 180.77 → 86.02 ms/min (**2.10×**), allocation 15,331 → 3,831
+  B/update; image center 177.27 → 74.24 ms/min (**2.39×**), allocation 18,748 → 3,486 B/update. Both now
+  allocate essentially just the final UTF-16 output string. Layout remained ~57× versus legacy in that run.
+- **Decision**: keep.

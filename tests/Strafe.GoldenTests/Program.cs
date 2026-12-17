@@ -54,8 +54,8 @@ internal static class Program
             var e = expected.Cases[i];
             var a = actual.Cases[i];
             if (e.Name != a.Name) { Console.Error.WriteLine($"Case {i} name: {e.Name} != {a.Name}"); failures++; }
-            if (e.TextHud != a.TextHud) { Console.Error.WriteLine($"Text HUD mismatch: {a.Name}"); failures++; }
-            if (e.ImageHud != a.ImageHud) { Console.Error.WriteLine($"Image HUD mismatch: {a.Name}"); failures++; }
+            if (e.TextHud != a.TextHud) { Console.Error.WriteLine($"Text HUD mismatch: {a.Name}\n{FirstDifference(e.TextHud, a.TextHud)}"); failures++; }
+            if (e.ImageHud != a.ImageHud) { Console.Error.WriteLine($"Image HUD mismatch: {a.Name}\n{FirstDifference(e.ImageHud, a.ImageHud)}"); failures++; }
         }
 
         for (int i = 0; i < Math.Min(expected.Metrics.Count, actual.Metrics.Count); i++)
@@ -321,6 +321,19 @@ internal static class Program
 
     private sealed record GoldenSet(List<GoldenCase> Cases, List<string> Metrics, List<string> LayoutEvents);
     private sealed record GoldenCase(string Name, string TextHud, string ImageHud);
+
+    private static string FirstDifference(string expected, string actual)
+    {
+        int length = Math.Min(expected.Length, actual.Length);
+        int index = 0;
+        while (index < length && expected[index] == actual[index]) index++;
+        int start = Math.Max(0, index - 35);
+        int expectedEnd = Math.Min(expected.Length, index + 70);
+        int actualEnd = Math.Min(actual.Length, index + 70);
+        return $"  index {index} (expected len {expected.Length}, actual {actual.Length})\n" +
+               $"  expected: {expected[start..expectedEnd]}\n" +
+               $"  actual:   {actual[start..actualEnd]}";
+    }
 
     private sealed class RecordingLayoutSink : ILayoutHudSink
     {
