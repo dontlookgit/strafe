@@ -258,3 +258,19 @@ complete-string constraint.
   the JIT folded the no-op struct sinks, making its number meaningless.
 - **Correctness**: 120+16+427 golden checks, 112,641 rounding probes, normalizer probes, and slot-churn checks pass.
 - **Decision**: keep the corrected rounding and parity regression test.
+
+### E11 — Precomputed center fragments + shared formatter
+
+- **Hypothesis**: even with one output allocation, center builders execute dozens/hundreds of tiny appends for
+  bounded fragments. Precompute complete key rows (512 possible masks), speed bars (17×17 states), and shot-dot
+  fragments (8 states); precompute fixed image suffixes and isolate shared formatter constants so layout/image
+  modes do not initialize text-only tables.
+- **Change**: added `HudFormat` as the shared no-cache primitive layer. `HudRenderer` lazily initializes its
+  fixed-size fragment arrays only when text center HTML is built. `ImageHud` appends one prebuilt suffix per image
+  instead of 5–8 pieces. No lookup depends on player identity, history, or session.
+- **Correctness**: all 120 HUD + 16 metric + 427 layout-event checks, parity sweep, normalizer probes, and memory
+  stress pass.
+- **Result**: text center improved from 86.0 ms (E7 run) to ~73.5–78 ms under current host load (baseline 134.7 ms,
+  ~1.7–1.8×); image center improved from 74.2 ms (E7) to 55.4 ms (3.2× baseline 177.3 ms in comparable-load
+  runs; ranges overlap due desktop CS2 load). Both still allocate only the exact output string (~3.8 / ~3.5 KB).
+- **Decision**: keep.

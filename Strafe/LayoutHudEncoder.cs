@@ -124,11 +124,7 @@ internal sealed class LayoutHudEncoder<TSink>
         memo.ButtonsKnown = true;
         memo.LastButtons = buttons;
 
-        // Gather the nine displayed source bits into a compact 9-bit mask.
-        uint b = (uint)buttons;
-        uint newMask = ((b >> 3) & 1u) | ((b >> 8) & 2u) | ((b >> 2) & 4u) |
-                       ((b >> 7) & 8u) | ((b >> 12) & 16u) | ((b << 3) & 32u) |
-                       ((b << 5) & 64u) | ((b << 7) & 128u) | ((b >> 3) & 256u);
+        uint newMask = HudFormat.DisplayedButtonMask(buttons);
 
         uint changed = memo.KeyMask ^ newMask;
         if (force) changed = (1u << KeyFlags.Length) - 1;
@@ -178,7 +174,7 @@ internal sealed class LayoutHudEncoder<TSink>
         {
             memo.SpeedValue = speed;
             _sink.SetText(slot, player, PanelSpeed,
-                (uint)speed < (uint)NumberTexts.Length
+                !float.IsNegative(s.Speed) && (uint)speed < (uint)NumberTexts.Length
                     ? NumberTexts[speed]
                     : s.Speed.ToString("0", CultureInfo.CurrentCulture));
         }
@@ -191,7 +187,7 @@ internal sealed class LayoutHudEncoder<TSink>
         {
             memo.LimitValue = limit;
             _sink.SetText(slot, player, PanelLimit, s.IsGun
-                ? ((uint)limit < (uint)LimitTexts.Length
+                ? (!float.IsNegative(s.AccurateSpeed) && (uint)limit < (uint)LimitTexts.Length
                     ? LimitTexts[limit]
                     : string.Create(CultureInfo.CurrentCulture, $"/ {s.AccurateSpeed:0} u/s"))
                 : "u/s");
@@ -213,12 +209,13 @@ internal sealed class LayoutHudEncoder<TSink>
         SetClass(player, slot, memo, PanelSlow, "off", !slowed, ref memo.SlowOff);
         if (slowed)
         {
-            int slowBucket = Rounded((1f - s.VelocityModifier) * 100f);
+            float slowPercent = (1f - s.VelocityModifier) * 100f;
+            int slowBucket = Rounded(slowPercent);
             if (force || memo.SlowValue != slowBucket)
             {
                 memo.SlowValue = slowBucket;
                 _sink.SetText(slot, player, PanelSlow,
-                    (uint)slowBucket < (uint)SlowTexts.Length
+                    !float.IsNegative(slowPercent) && (uint)slowBucket < (uint)SlowTexts.Length
                         ? SlowTexts[slowBucket]
                         : string.Create(CultureInfo.CurrentCulture, $"TAGGED -{(1f - s.VelocityModifier) * 100f:0}%"));
             }

@@ -14,6 +14,40 @@ public static class ImageHud
 
     // Bump when asset files change: the game caches images by URL for the whole session.
     private const string AssetVersion = "2";
+    private static readonly string[] KeySuffixW = BuildKeySuffixes("w");
+    private static readonly string[] KeySuffixA = BuildKeySuffixes("a");
+    private static readonly string[] KeySuffixS = BuildKeySuffixes("s");
+    private static readonly string[] KeySuffixD = BuildKeySuffixes("d");
+    private static readonly string[] KeySuffixShift = BuildKeySuffixes("shift");
+    private static readonly string[] KeySuffixCtrl = BuildKeySuffixes("ctrl");
+    private static readonly string[] KeySuffixSpace = BuildKeySuffixes("space");
+    private static readonly string[] KeySuffixM1 = BuildKeySuffixes("m1");
+    private static readonly string[] KeySuffixM2 = BuildKeySuffixes("m2");
+    private static readonly string[] GaugeSuffixes = BuildGaugeSuffixes();
+    private static readonly string[] VerdictSuffixes = ["v_a.png?v=2'>", "v_r.png?v=2'>", "v_m.png?v=2'>", "v_j.png?v=2'>"];
+    private static readonly string[] DotSuffixes = BuildDotSuffixes();
+
+    private static string[] BuildKeySuffixes(string name)
+        => [$"k_{name}0.png?v={AssetVersion}'>", $"k_{name}1.png?v={AssetVersion}'>"];
+
+    private static string[] BuildGaugeSuffixes()
+    {
+        var values = new string[GaugeLevels + 1];
+        for (int i = 0; i < values.Length; i++) values[i] = $"g{i:00}.png?v={AssetVersion}'>";
+        return values;
+    }
+
+    private static string[] BuildDotSuffixes()
+    {
+        var values = new string[8];
+        for (int v = 0; v < 4; v++)
+        {
+            char key = "armj"[v];
+            values[v * 2] = $"d{key}.png?v={AssetVersion}'>";
+            values[v * 2 + 1] = $"h{key}.png?v={AssetVersion}'>";
+        }
+        return values;
+    }
 
     private static void AppendBase(ref HtmlBuffer b, string baseUrl)
     {
@@ -21,35 +55,17 @@ public static class ImageHud
         if (!baseUrl.EndsWith('/')) b.Append('/');
     }
 
-    private static void AppendImg(ref HtmlBuffer b, string baseUrl, string name)
+    private static void AppendImage(ref HtmlBuffer b, string baseUrl, string suffix)
     {
         b.Append("<img src='");
         AppendBase(ref b, baseUrl);
-        b.Append(name);
-        b.Append(".png?v=");
-        b.Append(AssetVersion);
-        b.Append("'>");
+        b.Append(suffix);
     }
 
-    private static void AppendKey(ref HtmlBuffer b, string baseUrl, PlayerButtons buttons, PlayerButtons flag, string name)
+    private static void AppendKey(ref HtmlBuffer b, string baseUrl, PlayerButtons buttons, PlayerButtons flag, string[] suffixes)
     {
-        b.Append("<img src='");
-        AppendBase(ref b, baseUrl);
-        b.Append("k_");
-        b.Append(name);
-        b.Append((buttons & flag) != 0 ? '1' : '0');
-        b.Append(".png?v=");
-        b.Append(AssetVersion);
-        b.Append("'>");
+        AppendImage(ref b, baseUrl, suffixes[(buttons & flag) != 0 ? 1 : 0]);
     }
-
-    private static string VerdictKey(ShotVerdict v) => v switch
-    {
-        ShotVerdict.Accurate => "a",
-        ShotVerdict.Recovering => "r",
-        ShotVerdict.Moving => "m",
-        _ => "j",
-    };
 
     private static void OpenFont(ref HtmlBuffer b, string color)
     {
@@ -85,20 +101,20 @@ public static class ImageHud
                 //     [A][S][D]
                 // [SHIFT][CTRL][SPACE] [M1][M2]
                 RowStart(ref b, 32);
-                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Forward, "w");
+                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Forward, KeySuffixW);
                 RowEnd(ref b);
                 RowStart(ref b, 32);
-                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Moveleft, "a");
-                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Back, "s");
-                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Moveright, "d");
+                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Moveleft, KeySuffixA);
+                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Back, KeySuffixS);
+                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Moveright, KeySuffixD);
                 RowEnd(ref b);
                 RowStart(ref b, 32);
-                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Speed, "shift");
-                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Duck, "ctrl");
-                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Jump, "space");
+                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Speed, KeySuffixShift);
+                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Duck, KeySuffixCtrl);
+                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Jump, KeySuffixSpace);
                 b.Append("&nbsp;");
-                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Attack, "m1");
-                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Attack2, "m2");
+                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Attack, KeySuffixM1);
+                AppendKey(ref b, baseUrl, buttons, PlayerButtons.Attack2, KeySuffixM2);
                 RowEnd(ref b);
             }
 
@@ -108,14 +124,7 @@ public static class ImageHud
             float max = Math.Max(1f, s.MaxSpeed);
             int level = (int)MathF.Round(Math.Clamp(s.Speed / max, 0f, 1f) * GaugeLevels);
             RowStart(ref b, 16);
-            b.Append("<img src='");
-            AppendBase(ref b, baseUrl);
-            b.Append('g');
-            if (level < 10) b.Append('0');
-            b.Append(level);
-            b.Append(".png?v=");
-            b.Append(AssetVersion);
-            b.Append("'>");
+            AppendImage(ref b, baseUrl, GaugeSuffixes[level]);
             RowEnd(ref b);
 
             // Verdict pill + numbers on one line (numbers stay small so the line doesn't wrap).
@@ -123,19 +132,13 @@ public static class ImageHud
             if (s.IsGun)
             {
                 var live = s.Verdict(recoveringRatio);
-                b.Append("<img src='");
-                AppendBase(ref b, baseUrl);
-                b.Append("v_");
-                b.Append(VerdictKey(live));
-                b.Append(".png?v=");
-                b.Append(AssetVersion);
-                b.Append("'>");
+                AppendImage(ref b, baseUrl, VerdictSuffixes[(int)live]);
                 b.Append("&nbsp;");
                 SmallStart(ref b);
-                OpenFont(ref b, HudRenderer.VerdictColor(live));
+                OpenFont(ref b, HudFormat.VerdictColor(live));
                 b.AppendFormatted(s.Speed, "0");
                 CloseFont(ref b);
-                OpenFont(ref b, HudRenderer.ColLabel);
+                OpenFont(ref b, HudFormat.Label);
                 b.Append('/');
                 b.AppendFormatted(s.AccurateSpeed, "0");
                 b.Append(" · ");
@@ -147,7 +150,7 @@ public static class ImageHud
             else
             {
                 SmallStart(ref b);
-                OpenFont(ref b, HudRenderer.ColLabel);
+                OpenFont(ref b, HudFormat.Label);
                 b.AppendFormatted(s.Speed, "0");
                 b.Append(" u/s");
                 CloseFont(ref b);
@@ -156,7 +159,7 @@ public static class ImageHud
             if (s.VelocityModifier < 0.995f)
             {
                 SmallStart(ref b);
-                OpenFont(ref b, HudRenderer.ColMoving);
+                OpenFont(ref b, HudFormat.Moving);
                 b.Append(" · slow ");
                 b.AppendFormatted(s.VelocityModifier * 100f, "0");
                 b.Append('%');
@@ -167,17 +170,11 @@ public static class ImageHud
 
             // Shot graph: oldest → newest, empty slots padded so the strip doesn't jump around.
             RowStart(ref b, 16);
-            for (int i = 0; i < shotSlots - shots.Count; i++) AppendImg(ref b, baseUrl, "de");
+            for (int i = 0; i < shotSlots - shots.Count; i++) AppendImage(ref b, baseUrl, "de.png?v=2'>");
             for (int i = Math.Max(0, shots.Count - shotSlots); i < shots.Count; i++)
             {
                 var shot = shots[i];
-                b.Append("<img src='");
-                AppendBase(ref b, baseUrl);
-                b.Append(shot.HasEngineData ? 'h' : 'd');
-                b.Append(VerdictKey(shot.Verdict));
-                b.Append(".png?v=");
-                b.Append(AssetVersion);
-                b.Append("'>");
+                AppendImage(ref b, baseUrl, DotSuffixes[(int)shot.Verdict * 2 + (shot.HasEngineData ? 1 : 0)]);
             }
             RowEnd(ref b);
 
@@ -186,11 +183,11 @@ public static class ImageHud
                 var last = shots[^1];
                 float ratio = last.State.AccurateSpeed > 0 ? last.State.Speed / last.State.AccurateSpeed : 0;
                 SmallStart(ref b);
-                OpenFont(ref b, HudRenderer.VerdictColor(last.Verdict));
+                OpenFont(ref b, HudFormat.VerdictColor(last.Verdict));
                 b.Append("last ");
-                b.Append(HudRenderer.VerdictText(last.Verdict));
+                b.Append(HudFormat.VerdictText(last.Verdict));
                 CloseFont(ref b);
-                OpenFont(ref b, HudRenderer.ColLabel);
+                OpenFont(ref b, HudFormat.Label);
                 b.Append(' ');
                 b.AppendFormatted(last.State.Speed, "0");
                 b.Append("u/s ");
@@ -203,7 +200,7 @@ public static class ImageHud
                     float punch = MathF.Sqrt(last.AimPunchPitch * last.AimPunchPitch + last.AimPunchYaw * last.AimPunchYaw);
                     if (punch > 0.01f)
                     {
-                        OpenFont(ref b, HudRenderer.ColRecovering);
+                        OpenFont(ref b, HudFormat.Recovering);
                         b.Append(" punch ");
                         b.AppendFormatted(punch, "0.0");
                         b.Append('°');

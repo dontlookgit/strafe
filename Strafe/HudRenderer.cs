@@ -5,13 +5,13 @@ namespace Strafe;
 /// <summary>Builds the center-screen HTML panel (CS2's Panorama center-html supports font color/size + br).</summary>
 public static class HudRenderer
 {
-    public const string ColAccurate = "#3ddc84";
-    public const string ColRecovering = "#ffc83d";
-    public const string ColMoving = "#ff5c5c";
-    public const string ColAir = "#b48cff";
-    public const string ColDim = "#4a4a4a";
-    public const string ColOn = "#ffffff";
-    public const string ColLabel = "#9aa4b2";
+    public const string ColAccurate = HudFormat.Accurate;
+    public const string ColRecovering = HudFormat.Recovering;
+    public const string ColMoving = HudFormat.Moving;
+    public const string ColAir = HudFormat.Air;
+    public const string ColDim = HudFormat.Dim;
+    public const string ColOn = HudFormat.On;
+    public const string ColLabel = HudFormat.Label;
 
     private static readonly string[] KeyW = KeyVariants("W");
     private static readonly string[] KeyA = KeyVariants("A");
@@ -22,22 +22,13 @@ public static class HudRenderer
     private static readonly string[] KeyJump = KeyVariants("JUMP");
     private static readonly string[] KeyM1 = KeyVariants("M1");
     private static readonly string[] KeyM2 = KeyVariants("M2");
+    private static readonly string[] KeyBlocks = CreateKeyBlocks();
+    private static readonly string[] SpeedBarBlocks = CreateSpeedBarBlocks();
+    private static readonly string[] ShotDotBlocks = CreateShotDotBlocks();
 
-    public static string VerdictColor(ShotVerdict v) => v switch
-    {
-        ShotVerdict.Accurate => ColAccurate,
-        ShotVerdict.Recovering => ColRecovering,
-        ShotVerdict.Moving => ColMoving,
-        _ => ColAir,
-    };
+    public static string VerdictColor(ShotVerdict v) => HudFormat.VerdictColor(v);
 
-    public static string VerdictText(ShotVerdict v) => v switch
-    {
-        ShotVerdict.Accurate => "ACCURATE",
-        ShotVerdict.Recovering => "RECOIL",
-        ShotVerdict.Moving => "MOVING",
-        _ => "AIRBORNE",
-    };
+    public static string VerdictText(ShotVerdict v) => HudFormat.VerdictText(v);
 
     private static string F(string color, string text) => $"<font color='{color}'>{text}</font>";
 
@@ -63,30 +54,7 @@ public static class HudRenderer
         {
             if (showKeys)
             {
-                // The center panel centers every line on its own, so W is alone on its line and A S D is
-                // symmetric around S: that keeps W directly above S.
-                //        W
-                //      A S D
-                //  SHIFT CTRL JUMP  M1 M2
-                b.Append("<font class='fontSize-l'>");
-                Key(ref b, buttons, PlayerButtons.Forward, KeyW);
-                b.Append("<br>");
-                Key(ref b, buttons, PlayerButtons.Moveleft, KeyA);
-                b.Append("&nbsp;&nbsp;");
-                Key(ref b, buttons, PlayerButtons.Back, KeyS);
-                b.Append("&nbsp;&nbsp;");
-                Key(ref b, buttons, PlayerButtons.Moveright, KeyD);
-                b.Append("</font><br><font class='fontSize-m'>");
-                Key(ref b, buttons, PlayerButtons.Speed, KeyShift);
-                b.Append("&nbsp;");
-                Key(ref b, buttons, PlayerButtons.Duck, KeyCtrl);
-                b.Append("&nbsp;");
-                Key(ref b, buttons, PlayerButtons.Jump, KeyJump);
-                b.Append("&nbsp;&nbsp;&nbsp;");
-                Key(ref b, buttons, PlayerButtons.Attack, KeyM1);
-                b.Append("&nbsp;");
-                Key(ref b, buttons, PlayerButtons.Attack2, KeyM2);
-                b.Append("</font><br>");
+                b.Append(KeyBlocks[HudFormat.DisplayedButtonMask(buttons)]);
             }
 
             if (showAccuracy && s.IsGun)
@@ -104,7 +72,10 @@ public static class HudRenderer
                 b.AppendFormatted(s.AccurateSpeed, "0");
                 b.Append(" u/s&nbsp;&nbsp;");
                 CloseFont(ref b);
-                SpeedBar(ref b, s);
+                float max = Math.Max(1f, s.MaxSpeed);
+                int filled = (int)MathF.Round(Math.Clamp(s.Speed / max, 0f, 1f) * 16);
+                int thresholdCell = Math.Max(1, Math.Min(16, (int)MathF.Round(s.AccurateSpeed / max * 16)));
+                b.Append(SpeedBarBlocks[filled * 17 + thresholdCell]);
                 if (s.VelocityModifier < 0.995f)
                 {
                     OpenFont(ref b, ColMoving);
@@ -162,13 +133,7 @@ public static class HudRenderer
             {
                 // Shot strip: newest on the right, one dot per bullet, colored by verdict — the "graph".
                 b.Append("<font class='fontSize-l'>");
-                foreach (var shot in shots)
-                {
-                    OpenFont(ref b, VerdictColor(shot.Verdict));
-                    b.Append(shot.HasEngineData ? "◆" : "●");
-                    CloseFont(ref b);
-                    b.Append("&nbsp;");
-                }
+                foreach (var shot in shots) b.Append(ShotDotBlocks[(int)shot.Verdict * 2 + (shot.HasEngineData ? 1 : 0)]);
                 b.Append("</font><br>");
 
                 var last = shots[^1];
@@ -219,25 +184,103 @@ public static class HudRenderer
         }
     }
 
-    private static void SpeedBar(ref HtmlBuffer b, AccuracySnapshot s)
+    private static string[] CreateKeyBlocks()
+    {
+        var blocks = new string[512];
+        for (int mask = 0; mask < blocks.Length; mask++)
+        {
+            var b = new HtmlBuffer(512);
+            try
+            {
+                // The center panel centers every line on its own, so W is alone on its line and A S D is
+                // symmetric around S: that keeps W directly above S.
+                b.Append("<font class='fontSize-l'>");
+                b.Append(KeyW[(mask >> 0) & 1]);
+                b.Append("<br>");
+                b.Append(KeyA[(mask >> 1) & 1]);
+                b.Append("&nbsp;&nbsp;");
+                b.Append(KeyS[(mask >> 2) & 1]);
+                b.Append("&nbsp;&nbsp;");
+                b.Append(KeyD[(mask >> 3) & 1]);
+                b.Append("</font><br><font class='fontSize-m'>");
+                b.Append(KeyShift[(mask >> 4) & 1]);
+                b.Append("&nbsp;");
+                b.Append(KeyCtrl[(mask >> 5) & 1]);
+                b.Append("&nbsp;");
+                b.Append(KeyJump[(mask >> 6) & 1]);
+                b.Append("&nbsp;&nbsp;&nbsp;");
+                b.Append(KeyM1[(mask >> 7) & 1]);
+                b.Append("&nbsp;");
+                b.Append(KeyM2[(mask >> 8) & 1]);
+                b.Append("</font><br>");
+                blocks[mask] = b.ToString();
+            }
+            finally
+            {
+                b.Dispose();
+            }
+        }
+        return blocks;
+    }
+
+    private static string[] CreateSpeedBarBlocks()
     {
         const int cells = 16;
-        float max = Math.Max(1f, s.MaxSpeed);
-        int filled = (int)MathF.Round(Math.Clamp(s.Speed / max, 0f, 1f) * cells);
-        int thresholdCell = Math.Max(1, (int)MathF.Round(s.AccurateSpeed / max * cells));
-
-        for (int i = 0; i < cells; i++)
+        var blocks = new string[17 * 17];
+        for (int filled = 0; filled <= cells; filled++)
         {
-            if (i == thresholdCell)
+            for (int thresholdCell = 0; thresholdCell <= cells; thresholdCell++)
             {
-                OpenFont(ref b, ColOn);
-                b.Append('|');
-                CloseFont(ref b);
+                var b = new HtmlBuffer(512);
+                try
+                {
+                    for (int i = 0; i < cells; i++)
+                    {
+                        if (i == thresholdCell)
+                        {
+                            OpenFont(ref b, ColOn);
+                            b.Append('|');
+                            CloseFont(ref b);
+                        }
+                        string col = i >= filled ? ColDim : (i < thresholdCell ? ColAccurate : ColMoving);
+                        OpenFont(ref b, col);
+                        b.Append('▮');
+                        CloseFont(ref b);
+                    }
+                    blocks[filled * 17 + thresholdCell] = b.ToString();
+                }
+                finally
+                {
+                    b.Dispose();
+                }
             }
-            string col = i >= filled ? ColDim : (i < thresholdCell ? ColAccurate : ColMoving);
-            OpenFont(ref b, col);
-            b.Append('▮');
-            CloseFont(ref b);
         }
+        return blocks;
+    }
+
+    private static string[] CreateShotDotBlocks()
+    {
+        var verdicts = new[] { ShotVerdict.Accurate, ShotVerdict.Recovering, ShotVerdict.Moving, ShotVerdict.Airborne };
+        var blocks = new string[8];
+        for (int v = 0; v < verdicts.Length; v++)
+        {
+            for (int hit = 0; hit < 2; hit++)
+            {
+                var b = new HtmlBuffer(128);
+                try
+                {
+                    OpenFont(ref b, VerdictColor(verdicts[v]));
+                    b.Append(hit == 0 ? "●" : "◆");
+                    CloseFont(ref b);
+                    b.Append("&nbsp;");
+                    blocks[v * 2 + hit] = b.ToString();
+                }
+                finally
+                {
+                    b.Dispose();
+                }
+            }
+        }
+        return blocks;
     }
 }
