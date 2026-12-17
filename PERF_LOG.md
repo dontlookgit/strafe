@@ -288,3 +288,24 @@ complete-string constraint.
   0.498 ms, accuracy 2.73–2.86 ms, unchanged accuracy 0.696 ms (down from 0.885), allocation 0.1 B/update.
   Center text 72.9 ms / image 53.9 ms.
 - **Decision**: keep.
+
+### E13 — Force-inline whole accuracy encoder (reverted)
+
+- **Hypothesis**: inlining `PushAccuracy` into `Push` could remove one call per update.
+- **Change**: marked the ~1.8 KB method `AggressiveInlining` (trial only).
+- **Result**: median encoder time moved from ~3.12 to ~3.68 ms under the next 15-sample run (host also noisy);
+  no reproducible gain and a materially larger caller frame.
+- **Decision**: **reverted**. Keep the outlined cold formatters and normal hot-method boundary.
+
+### E14 — Slot table + viewer/owner reuse in plugin tick
+
+- **Hypothesis**: `StrafePlugin` performs two dictionary lookups per living player (viewer and same owner) every
+  tick; a native slot is dense 0–63, so a bounded array is a better data structure.
+- **Change**: replaced `Dictionary<int, PlayerState>` with a resizable `PlayerState?[]` (65 initial slots),
+  reused the viewer state when `owner == viewer`, moved `RecoveringRatio` out of the per-player loop, and made
+  disconnect/bullet-damage lookup direct. Oversized slots still resize safely.
+- **Correctness**: all golden/metric/event/memory checks pass; hot encoder output is untouched.
+- **Result (frozen 76,800-update model)**: two dictionary lookups 0.278 ms vs one indexed lookup + same-owner reuse
+  0.0535 ms/min (**5.2×** for that layer), both allocation-free. In the same run encoder was 3.22 ms vs legacy
+  209.9 ms (65.2×), weapon reuse 0.987 vs 2.35 ms, center text 77.8 ms, image 53.3 ms.
+- **Decision**: keep.

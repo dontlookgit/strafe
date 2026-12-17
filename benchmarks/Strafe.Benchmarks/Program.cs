@@ -77,6 +77,10 @@ internal static class Program
                 () => RunLegacyWeaponName()),
             Measure("current weapon-name reuse", LayoutUpdates, samples, warmup, targetMs,
                 () => RunCurrentWeaponName()),
+            Measure("legacy player-state lookup", LayoutUpdates, samples, warmup, targetMs,
+                () => RunLegacyPlayerLookup()),
+            Measure("current slot-state lookup", LayoutUpdates, samples, warmup, targetMs,
+                () => RunCurrentSlotLookup()),
         };
 
         Print(results);
@@ -379,6 +383,44 @@ internal static class Program
     }
 
     private const int WeaponPrefixLength = 7;
+
+    private static long RunLegacyPlayerLookup()
+    {
+        var players = new Dictionary<int, object>();
+        for (int p = 0; p < PlayerCount; p++) players[p] = new object();
+        long sink = 0;
+        for (int tick = 0; tick < Ticks; tick++)
+        {
+            for (int p = 0; p < PlayerCount; p++)
+            {
+                players.TryGetValue(p, out var viewer);
+                int owner = p;
+                players.TryGetValue(owner, out var owned);
+                sink += viewer is null ? 0 : 1;
+                sink += owned is null ? 0 : 1;
+            }
+        }
+        return sink;
+    }
+
+    private static long RunCurrentSlotLookup()
+    {
+        var players = new object?[65];
+        for (int p = 0; p < PlayerCount; p++) players[p] = new object();
+        long sink = 0;
+        for (int tick = 0; tick < Ticks; tick++)
+        {
+            for (int vp = 0; vp < PlayerCount; vp++)
+            {
+                var viewer = players[vp];
+                int owner = vp;
+                var owned = owner == vp ? viewer : players[owner];
+                sink += viewer is null ? 0 : 1;
+                sink += owned is null ? 0 : 1;
+            }
+        }
+        return sink;
+    }
 
     // Exact managed logic of Strafe/LayoutHud.cs at v0.3.0, with entity calls represented by the memo write.
     private static long LegacyPush(LegacySlotMemo m, AccuracySnapshot s, List<ShotRecord> shots, PlayerButtons buttons,

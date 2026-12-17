@@ -51,7 +51,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
     public override string ModuleDescription => "Keystroke visualizer with live per-shot accuracy feedback";
 
     public StrafeConfig Config { get; set; } = new();
-    private readonly Dictionary<int, PlayerState> _players = new();
+    private PlayerState?[] _players = new PlayerState?[65];
     private bool _loggedHtmlSize;
     private LayoutHud _hud = null!;
 
@@ -70,7 +70,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterListener<Listeners.OnClientDisconnect>(slot =>
         {
-            _players.Remove(slot);
+            if ((uint)slot < (uint)_players.Length) _players[slot] = null;
             _hud.ForgetSlot(slot);
         });
         RegisterListener<Listeners.OnClientPutInServer>(slot => _hud.ResetSlot(slot));
@@ -120,7 +120,11 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
 
     private PlayerState State(CCSPlayerController p)
     {
-        if (!_players.TryGetValue(p.Slot, out var st))
+        int slot = p.Slot;
+        if ((uint)slot >= (uint)_players.Length)
+            Array.Resize(ref _players, Math.Max(slot + 1, _players.Length * 2));
+
+        if (_players[slot] is not { } st)
         {
             st = new PlayerState
             {
@@ -131,7 +135,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
                 KeysY = Config.KeysY,
                 AccY = Config.AccuracyY,
             };
-            _players[p.Slot] = st;
+            _players[slot] = st;
         }
         return st;
     }
@@ -163,6 +167,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
         }
         if (Server.TickCount % Config.HudUpdateTicks != 0) return;
         int tick = Server.TickCount;
+        float recoveringRatio = Config.RecoveringRatio;
 
         foreach (var viewer in Utilities.GetPlayers())
         {
@@ -173,12 +178,12 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
             var pawn = ViewedPawn(viewer, out var owner);
             if (pawn == null || owner == null || !owner.IsValid) continue;
 
-            var os = State(owner);
+            var os = ReferenceEquals(owner, viewer) ? vs : State(owner);
             SampleOwner(tick, pawn, os);
             // Image HUD when an asset server is configured; the plain-text panel is the fallback.
             var html = string.IsNullOrWhiteSpace(Config.AssetBaseUrl)
-                ? HudRenderer.Build(owner.Buttons, os.Live, os.Shots, vs.ShowKeys, vs.ShowAccuracy, Config.RecoveringRatio)
-                : ImageHud.Build(Config.AssetBaseUrl, owner.Buttons, os.Live, os.Shots, Config.ShotHistory, vs.ShowKeys, vs.ShowAccuracy, Config.RecoveringRatio);
+                ? HudRenderer.Build(owner.Buttons, os.Live, os.Shots, vs.ShowKeys, vs.ShowAccuracy, recoveringRatio)
+                : ImageHud.Build(Config.AssetBaseUrl, owner.Buttons, os.Live, os.Shots, Config.ShotHistory, vs.ShowKeys, vs.ShowAccuracy, recoveringRatio);
 
             if (Config.Debug && !_loggedHtmlSize)
             {
@@ -203,6 +208,7 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
         }
 
         int tick = Server.TickCount;
+        float recoveringRatio = Config.RecoveringRatio;
         foreach (var viewer in players)
         {
             if (!IsValidHuman(viewer)) continue;
@@ -215,9 +221,9 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
                 continue;
             }
 
-            var os = State(owner);
+            var os = ReferenceEquals(owner, viewer) ? vs : State(owner);
             SampleOwner(tick, pawn, os);
-            _hud.Push(viewer, owner.Buttons, os.Live, os.Shots, vs.ShowKeys, vs.ShowAccuracy, Config.RecoveringRatio,
+            _hud.Push(viewer, owner.Buttons, os.Live, os.Shots, vs.ShowKeys, vs.ShowAccuracy, recoveringRatio,
                       vs.KeysX, vs.KeysY, vs.AccY);
         }
     }
@@ -286,7 +292,10 @@ public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
     public HookResult OnBulletDamage(EventBulletDamage ev, GameEventInfo info)
     {
         var attacker = ev.Attacker;
-        if (attacker == null || !attacker.IsValid || !_players.TryGetValue(attacker.Slot, out var st)) return HookResult.Continue;
+        if (attacker == null || !attacker.IsValid) return HookResult.Continue;
+        int attackerSlot = attacker.Slot;
+        if ((uint)attackerSlot >= (uint)_players.Length || _players[attackerSlot] is not { } st)
+            return HookResult.Continue;
 
         for (int i = st.Shots.Count - 1; i >= 0; i--)
         {
