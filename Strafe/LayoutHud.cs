@@ -13,7 +13,7 @@ namespace Strafe;
 /// changes. That memo must be dropped whenever the client may have lost state: a new entity, a player taking the
 /// slot, a spawn (the client may still be loading the layout), see hud/README.md.
 /// </summary>
-internal sealed class LayoutHud : ILayoutHudSink
+internal sealed class LayoutHud
 {
     /// <summary>Full path of the layout <b>source</b>, extension included, or the client silently draws nothing.</summary>
     public const string LayoutPath = "panorama/layout/custom_game/strafe_hud.xml";
@@ -22,13 +22,13 @@ internal sealed class LayoutHud : ILayoutHudSink
     public const int PosSteps = 16;     // tools/gen_hud_css.py x0..x15 / y0..y15
 
     private readonly Action<string> _log;
-    private readonly LayoutHudEncoder _encoder;
+    private readonly LayoutHudEncoder<EntitySink> _encoder;
     private CCSCustomHudLayout? _entity;
 
     public LayoutHud(Action<string> log)
     {
         _log = log;
-        _encoder = new LayoutHudEncoder(this);
+        _encoder = new LayoutHudEncoder<EntitySink>(new EntitySink(this));
     }
 
     /// <summary>
@@ -100,11 +100,11 @@ internal sealed class LayoutHud : ILayoutHudSink
 
     // ── engine sink ─────────────────────────────────────────────────────────────
 
-    void ILayoutHudSink.SetText(int slot, CCSPlayerController? player, string panelId, string value)
-        => _entity!.SetDialogVariableStringForPlayer(player!, panelId, "text", value);
+    private void ApplyText(CCSPlayerController player, string panelId, string value)
+        => _entity!.SetDialogVariableStringForPlayer(player, panelId, "text", value);
 
-    void ILayoutHudSink.SetHasClass(int slot, CCSPlayerController? player, string panelId, string className, bool on)
-        => _entity!.SetHasClassForPlayer(player!, panelId, className, on);
+    private void ApplyClass(CCSPlayerController player, string panelId, string className, bool on)
+        => _entity!.SetHasClassForPlayer(player, panelId, className, on);
 
     // ── the HUD ─────────────────────────────────────────────────────────────────
 
@@ -119,5 +119,17 @@ internal sealed class LayoutHud : ILayoutHudSink
     {
         if (!HasEntity) return;
         _encoder.Push(viewer.Slot, viewer, buttons, s, shots, showKeys, showAcc, recoveringRatio, keysX, keysY, accY);
+    }
+
+    private readonly struct EntitySink : ILayoutHudSink
+    {
+        private readonly LayoutHud _owner;
+        public EntitySink(LayoutHud owner) => _owner = owner;
+
+        public void SetText(int slot, CCSPlayerController? player, string panelId, string value)
+            => _owner.ApplyText(player!, panelId, value);
+
+        public void SetHasClass(int slot, CCSPlayerController? player, string panelId, string className, bool on)
+            => _owner.ApplyClass(player!, panelId, className, on);
     }
 }

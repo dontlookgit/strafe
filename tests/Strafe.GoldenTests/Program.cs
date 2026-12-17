@@ -221,7 +221,7 @@ internal static class Program
     private static List<string> RunActualLayoutScenario()
     {
         var sink = new RecordingLayoutSink();
-        var encoder = new LayoutHudEncoder(sink);
+        var encoder = new LayoutHudEncoder<RecordingLayoutSink>(sink);
         RunLayoutScenario(
             (slot, buttons, snapshot, shots, showKeys, showAcc, ratio, x, y, accY) =>
                 encoder.Push(slot, null!, buttons, snapshot, shots, showKeys, showAcc, ratio, x, y, accY),
@@ -229,7 +229,7 @@ internal static class Program
             slot => encoder.ResetSlot(slot),
             slot => encoder.ForgetSlot(slot),
             slot => encoder.InvalidateShots(slot));
-        return sink.Events;
+        return encoder.Sink.Events;
     }
 
     private static void RunLayoutScenario(
@@ -348,7 +348,7 @@ internal static class Program
         const int slots = 64;
         int failures = 0;
         var sink = new NullLayoutSink();
-        var encoder = new LayoutHudEncoder(sink);
+        var encoder = new LayoutHudEncoder<NullLayoutSink>(sink);
         var snapshot = Snapshot("ak47", true, true, 142.6f, 250, 85, 237.5f, 1, false, false, true, 0.005f, 0.004f, 0.006f, 0, 1.25f);
         var shots = BuildShots(4, true);
 
@@ -407,9 +407,10 @@ internal static class Program
         return failures;
     }
 
-    private sealed class RecordingLayoutSink : ILayoutHudSink
+    private struct RecordingLayoutSink : ILayoutHudSink
     {
-        public readonly List<string> Events = new();
+        public List<string> Events;
+        public RecordingLayoutSink() => Events = new();
 
         public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value)
             => Events.Add($"T\t{slot}\t{panelId}\t{value}");
@@ -418,7 +419,7 @@ internal static class Program
             => Events.Add($"C\t{slot}\t{panelId}\t{className}\t{(on ? "1" : "0")}");
     }
 
-    private sealed class NullLayoutSink : ILayoutHudSink
+    private struct NullLayoutSink : ILayoutHudSink
     {
         public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value) { }
         public void SetHasClass(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string className, bool on) { }

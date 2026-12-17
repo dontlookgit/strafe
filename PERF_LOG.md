@@ -233,3 +233,16 @@ complete-string constraint.
   (~2.46 MB/min) versus reuse 1.01 ms/min and **0.0 B/update**. Spectator dedup removes duplicate `Sample`
   calls (which include native property reads); its exact gain depends on who is dead/spectating.
 - **Decision**: keep.
+
+### E9 — Value-type sink specialization
+
+- **Hypothesis**: interface dispatch on each changed-field sink call prevents JIT optimization; a generic
+  value-type sink can be fully specialized and inlined in production while preserving the test seam.
+- **Change**: `LayoutHudEncoder<TSink>` is constrained to `struct, ILayoutHudSink`. `LayoutHud` supplies a private
+  `EntitySink` struct pointing back to the entity owner. Benchmark/test sinks are structs with the same contract.
+- **Correctness**: all golden and memory checks pass.
+- **JIT evidence**: optimized `PushAccuracy` no longer contains any `ILayoutHudSink` call; optimized code size fell
+  from 3,831 to 2,875 bytes. The remaining calls are cold formatting fallbacks plus `SyncDotsAndLast` on dirty ticks.
+- **Result**: legacy 185.9 ms vs encoder 2.90 ms/min, **64.1×**; keys 0.589 ms, accuracy 2.75–2.98 ms,
+  unchanged accuracy 0.881 ms, allocation 0.1 B/update.
+- **Decision**: keep.

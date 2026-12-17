@@ -17,7 +17,8 @@ internal interface ILayoutHudSink
 /// static enum/class strings avoid per-tick key construction, and text is formatted only when its displayed
 /// rounded value changes.
 /// </summary>
-internal sealed class LayoutHudEncoder
+internal sealed class LayoutHudEncoder<TSink>
+    where TSink : struct, ILayoutHudSink
 {
     private const int GaugeLevels = 50;
     private const int DotSlots = 10;
@@ -55,10 +56,12 @@ internal sealed class LayoutHudEncoder
     private static readonly string[] QualityTexts = BuildQualityTexts();
     private static readonly string[] SlowTexts = BuildSlowTexts();
 
-    private readonly ILayoutHudSink _sink;
+    private TSink _sink;
     private SlotMemo?[] _memo = new SlotMemo?[MaxFastSlots + 1];
 
-    public LayoutHudEncoder(ILayoutHudSink sink) => _sink = sink;
+    public LayoutHudEncoder(TSink sink) => _sink = sink;
+
+    public TSink Sink => _sink;
 
     /// <summary>Number of allocated slot states; exposed internally for lifecycle/leak checks.</summary>
     public int MemoCount

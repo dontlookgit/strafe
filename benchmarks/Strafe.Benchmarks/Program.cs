@@ -296,7 +296,7 @@ internal static class Program
                                          bool showKeys = true, bool showAccuracy = true)
     {
         var sink = new CountingLayoutSink();
-        var encoder = new LayoutHudEncoder(sink);
+        var encoder = new LayoutHudEncoder<CountingLayoutSink>(sink);
         int cursor = 0;
         for (int tick = 0; tick < Ticks; tick++)
         {
@@ -307,19 +307,19 @@ internal static class Program
                 encoder.Push(p, null!, f.Buttons, states[p], shots, showKeys, showAccuracy, 0.25f, p % 16, (p + 6) % 16, (p + 5) % 16);
             }
         }
-        return sink.Checksum();
+        return encoder.Sink.Checksum();
     }
 
     private static long RunUnchangedCurrentLayout(AccuracySnapshot[] states, List<ShotRecord> shots)
     {
         var sink = new CountingLayoutSink();
-        var encoder = new LayoutHudEncoder(sink);
+        var encoder = new LayoutHudEncoder<CountingLayoutSink>(sink);
         for (int tick = 0; tick < Ticks; tick++)
         {
             for (int p = 0; p < PlayerCount; p++)
                 encoder.Push(p, null!, 0, states[p], shots, false, true, 0.25f, p % 16, (p + 6) % 16, (p + 5) % 16);
         }
-        return sink.Checksum();
+        return encoder.Sink.Checksum();
     }
 
     private static long RunImageHud(InputFrame[] inputs, AccuracySnapshot[] states, List<ShotRecord> shots, string baseUrl, float recoveringRatio)
@@ -525,10 +525,16 @@ internal static class Program
         public bool Force = true;
     }
 
-    private sealed class CountingLayoutSink : ILayoutHudSink
+    private struct CountingLayoutSink : ILayoutHudSink
     {
-        private long _hash = 17;
+        private long _hash;
         private long _calls;
+
+        public CountingLayoutSink()
+        {
+            _hash = 17;
+            _calls = 0;
+        }
 
         public void SetText(int slot, CounterStrikeSharp.API.Core.CCSPlayerController? player, string panelId, string value)
             => _calls++;
