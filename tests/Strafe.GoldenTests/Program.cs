@@ -404,6 +404,22 @@ internal static class Program
             if (first != expected || reused != expected) failures++;
         }
 
+        // The hot lookup tables use MathF.Round to bucket a value before reusing a preformatted string. Verify that
+        // this is byte-for-byte equivalent to original floating-point "0" formatting across dense fractional values
+        // (including half-way cases).
+        for (int i = -10_240; i <= 102_400; i++)
+        {
+            float value = i / 100f;
+            int bucket = LayoutHudEncoder<NullLayoutSink>.Rounded(value);
+            if (!string.Equals(value.ToString("0", System.Globalization.CultureInfo.CurrentCulture),
+                               bucket.ToString(System.Globalization.CultureInfo.CurrentCulture), StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine($"Rounding parity mismatch: value={value:R}, bucket={bucket}, formatted={value.ToString("0", System.Globalization.CultureInfo.CurrentCulture)}");
+                failures++;
+                break;
+            }
+        }
+
         return failures;
     }
 

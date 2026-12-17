@@ -362,7 +362,8 @@ internal sealed class LayoutHudEncoder<TSink>
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int Rounded(float value) => (int)MathF.Round(value);
+    internal static int Rounded(float value)
+        => value >= 0f ? (int)(value + 0.5f) : (int)(value - 0.5f);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int VerdictCode(ShotVerdict verdict) => verdict switch

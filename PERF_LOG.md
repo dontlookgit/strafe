@@ -246,3 +246,15 @@ complete-string constraint.
 - **Result**: legacy 185.9 ms vs encoder 2.90 ms/min, **64.1×**; keys 0.589 ms, accuracy 2.75–2.98 ms,
   unchanged accuracy 0.881 ms, allocation 0.1 B/update.
 - **Decision**: keep.
+
+### E10 — Formatting parity correction (correctness)
+
+- **Hypothesis**: preformatted lookup tables are safe only if bucketing exactly matches original floating-point
+  `:0` formatting.
+- **Change**: added a deterministic 112,641-value fractional parity sweep and normalizer equivalence checks.
+  The sweep caught `0.5`: original formatting emits `"1"` (half away from zero), whereas default `MathF.Round`
+  emitted `"0"` (half to even). Replaced the bucket helper with exact away-from-zero rounding for the display
+  domain; the dense positive/negative sweep now passes. Also removed an experimental "sink floor" case because
+  the JIT folded the no-op struct sinks, making its number meaningless.
+- **Correctness**: 120+16+427 golden checks, 112,641 rounding probes, normalizer probes, and slot-churn checks pass.
+- **Decision**: keep the corrected rounding and parity regression test.
