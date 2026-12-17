@@ -46,7 +46,7 @@ internal sealed class PlayerState
 public sealed class StrafePlugin : BasePlugin, IPluginConfig<StrafeConfig>
 {
     public override string ModuleName => "Strafe - Keystrokes & Accuracy";
-    public override string ModuleVersion => "0.3.0";
+    public override string ModuleVersion => "0.4.0";
     public override string ModuleAuthor => "Strafe";
     public override string ModuleDescription => "Keystroke visualizer with live per-shot accuracy feedback";
 
