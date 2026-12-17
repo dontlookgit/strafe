@@ -333,6 +333,18 @@ complete-string constraint.
 - **Correctness**: all golden and memory checks pass.
 - **Decision**: keep; repackage for server testing.
 
+### E17 — Workshop 3855112289 still contained pre-rename Grope HUD
+
+- **Diagnosis**: the client's Steam Workshop cache for `3855112289` was published December 13 with
+  `publish_data.txt` title `"Grope HUD"`, `source_folder: "grope"`, and VPK content `grope_hud`. The repository
+  renamed the plugin/layout to Strafe on December 14 (`strafe_hud.xml`, `strafe_keys`, `strafe_acc`). The server
+  therefore spawned the correct entity and sent Strafe class names, while the client loaded an addon that had no
+  `strafe_hud.xml`; CS2 silently renders nothing in that situation.
+- **Change**: fixed `hud/build.ps1` to remove stale source resources before compiling, then compiled the current
+  Strafe HUD into the existing `grope` Workshop source folder with three clean `strafe_hud.*` outputs.
+- **Next step requiring Steam account action**: publish the updated `grope` Workshop project back to existing item
+  `3855112289`, then restart/update the client subscription. Do not publish it as a new item ID.
+
 ## Final profile and proof of exhaustion
 
 Final measurement command:

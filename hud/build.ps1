@@ -50,6 +50,7 @@ $content = Join-Path $Cs2 "content/csgo_addons/$Addon"
 $game = Join-Path $Cs2 "game/csgo_addons/$Addon"
 $layoutDir = Join-Path $content "panorama/layout/custom_game"
 $styleDir = Join-Path $content "panorama/styles/custom_game"
+Remove-Item (Join-Path $content "panorama") -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $layoutDir, $styleDir, $game | Out-Null
 
 Copy-Item (Join-Path $hud "layout/*.xml") $layoutDir -Force
